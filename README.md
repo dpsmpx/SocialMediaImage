@@ -1,11 +1,5 @@
 # SocialMediaImage — контентная платформа dpsmpx
 
-> **Репозиторий заморожен — его нужно архивировать.** С 25 октября 2026
-> SocialMediaImage — подсистема DPmetaApp: каталог `socialmediaimage/`
-> репозитория [`dpsmpx/DPmetaApp`](https://github.com/dpsmpx/DPmetaApp), с
-> историей (`DPmetaApp:D-43`, там же — Д45). Работа здесь не ведётся: задачи,
-> коммиты и PR — только в DPmetaApp. Архивирует автор: Settings → Archive.
-
 Система исследования, создания, проверки, публикации и хранения
 контента автора **dpsmpx**: свой сайт `dpsmpx.com` как
 центральная точка и архив, и адаптированные версии для Telegram, VK,
