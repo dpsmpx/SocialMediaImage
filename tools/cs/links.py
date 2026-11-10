@@ -73,6 +73,10 @@ def check() -> Report:
     top = _top_dirs(files)
     count = 0
     for doc in files:
+        # Д53: DPprofile проверяет свои пути отдельным обязательным шагом
+        # tools/check.sh; его документы отсчитывают пути от dpprofile/.
+        if doc.is_relative_to(ROOT / "dpprofile"):
+            continue
         if doc.suffix != ".md":
             continue
         audit = rel(doc).startswith("docs/audits/")

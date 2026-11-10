@@ -43,6 +43,11 @@ if missing:
 PY
 
 status=0
+# Д53: компонент со своим процессом. Проверка его ссылок не теряется
+# при исключении из links корня; быстрый уровень обязателен и здесь.
+if [ -d dpprofile ]; then
+  bash dpprofile/tools/verify/run.sh --quick || status=1
+fi
 run_tests=1
 if [ "$level" = quick ] && [ ${#names[@]} -eq 0 ]; then
   names=(schemas items secrets links destinations capabilities)

@@ -109,3 +109,11 @@ Node.js и Playwright с Chromium (`docs/ARCHITECTURE.md`, «Окружение�
 Репозиторий закрытый (Д2). Шрифты IBM Plex — SIL OFL 1.1
 (`assets/brand/fonts/OFL-IBM-Plex.txt`). Происхождение всех
 материалов — `docs/PROVENANCE.md`.
+
+## Самостоятельная контентная студия — 11 ноября 2026
+
+Д53: актуальная работа возвращается из DPmetaApp отдельной веткой;
+DPprofile — компонент. Будущие мобильное приложение, Beget через
+универсальные профили и явный импорт ключей — требования, сейчас не
+реализуются. Сайт и выгрузка остаются на паузе. Сохранность переноса —
+[docs/direction/EXTRACTION.md](docs/direction/EXTRACTION.md).

@@ -519,11 +519,11 @@ def is_git_repo(root=None):
     return top_code == 0 and os.path.realpath(top.strip()) == os.path.realpath(root or ROOT)
 
 
-# DPprofile — подсистема DPmetaApp, каталог dpprofile/ (D-16): своей вершины git у него
-# нет. Его история — два отрезка: до переезда — прежний main DPprofile (пути от корня),
-# после — коммиты DPmetaApp после слияния поддерева (пути с префиксом каталога). Основная
-# история DPmetaApp в неё не попадает. DPPROFILE_PRE_MOVE_HEAD — та же опора для самопроверки.
-PRE_MOVE_HEAD = "3e76c10730d3cf1f98ce8f11063b02a7fb1670ed"
+# D-18: DPprofile — компонент SocialMediaImage. До нового переноса —
+# отдельная линия с исходной историей DPprofile и изменениями периода DPmetaApp;
+# после — коммиты SocialMediaImage с префиксом dpprofile/. Остальные проекты
+# не попадают в историю фактов. Опора нужна и самопроверкам.
+PRE_MOVE_HEAD = "0e17def1899b6ba76cbbeabb8eeee07f1b103da0"
 _history_cache = {}
 
 
