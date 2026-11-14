@@ -100,14 +100,14 @@ PyPI с Android.
   tools/cs, официальный https://chaquo.com/chaquopy/doc/current/android.html
   (совместимость AGP 7.3…9.5 проверена 14.11.2026), MIT/PSF.
 - Мобильный профиль PyYAML 6.0.3, jsonschema 4.17.3, pyrsistent 0.20.0
-  и attrs 26.1.0: конкретные колёса/версии и SHA256 в mobile/requirements-android.txt.
+  и attrs 26.1.0; PyYAML использует chaquopy-libyaml 0.2.5: конкретные колёса/версии и SHA256 в mobile/requirements-android.txt.
   JSON Schema Draft202012 сохраняется. Этот профиль без нативного Rust
   rpds-py, недоступного для Android в репозитории Chaquopy; профиль CLI
   tools/requirements.txt не меняется. Совместимость проверяется теми же
   тестами и схемами. В runtime применяются доверенные схемы приложения,
   не исполняемый код из импортированных пакетов.
-- JSch 2.28.7 (BSD), JGit 5.13.5.202508271544-r (EDL): версии Android-
-  референса DPmetaApp, SSH и Git на JVM; не требуют системного клиента.
+- JSch 2.28.7 (BSD): SSH/SFTP на JVM. GitHub синхронизируется через
+  официальный REST API; JGit в APK не включён.
 - JUnit 4.13.2 (EPL): только тесты приложения.
 
 Сторонние зависимости не дают доступов к аккаунтам. Секреты автора

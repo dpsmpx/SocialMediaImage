@@ -34,15 +34,19 @@ data class StudioUi(
     val findings: JSONObject = JSONObject(),
     val preview: String? = null,
     val export: File? = null,
+    val connected: Boolean = false,
+    val sources: JSONArray = JSONArray(),
+    val sync: JSONObject = JSONObject(),
+    val draftUrl: String? = null,
 )
 
 /** Только UI-снимки; доступы не входят в состояние Compose, Intent, Bundle или savedState. */
 object StudioModel {
-    private lateinit var app: Context
+    private lateinit var app: Application
     private val main = Handler(Looper.getMainLooper())
     var ui by mutableStateOf(StudioUi())
         private set
-    fun init(context: Context) { app = context.applicationContext }
+    fun init(application: Application) { app = application }
     fun update(change: (StudioUi) -> StudioUi) { main.post { ui = change(ui) } }
     fun job(command: String, data: JSONObject = JSONObject(), title: String = "Работа с проектом") {
         if (ui.busy) return
@@ -91,12 +95,18 @@ class ContentEngine(private val context: Context) {
             .callAttr("invoke", root.path, trusted.path, command, data.toString()).toString()
     }
     fun call(command: String, data: JSONObject = JSONObject()) = JSONObject(raw(command, data))
+    fun connected(command: String, data: JSONObject, access: JSONObject, lifetime: java.util.concurrent.atomic.AtomicBoolean): String {
+        prepare()
+        return Python.getInstance().getModule("tools.cs.mobile.engine")
+            .callAttr("connected", root.path, trusted.path, command, data.toString(), access.toString(), lifetime).toString()
+    }
     fun list(command: String) = JSONArray(raw(command))
     fun refresh() {
         val status = call("status")
         val ready = status.optBoolean("ready")
         val materials = if (ready) list("materials") else JSONArray()
         val facts = if (ready) list("facts") else JSONArray()
-        StudioModel.update { it.copy(status = status, materials = materials, facts = facts) }
+        val sources = if (ready) call("sources").optJSONArray("repositories") ?: JSONArray() else JSONArray()
+        StudioModel.update { it.copy(status = status, materials = materials, facts = facts, sources = sources) }
     }
 }

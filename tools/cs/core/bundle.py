@@ -31,6 +31,8 @@ PARTS = {
     "decisions": ["docs/", "ROADMAP/", "README.md", "CLAUDE.md", "TODO.md"],
     "schemas": ["schemas/"],
     "code": ["tools/", "tests/", "website/", "templates/", "prompts/", ".gitignore", ".htaccess", ".claude/"],
+    "android": ["mobile/", "gradle/", "gradlew", "gradlew.bat", "gradle.properties",
+                "build.gradle.kts", "settings.gradle.kts"],
 }
 
 

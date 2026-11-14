@@ -1,5 +1,6 @@
 package com.dpsmpx.socialmediaimage
 
+import android.app.KeyguardManager
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -59,6 +61,26 @@ private fun StudioScreen() {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) StudioModel.job("import", JSONObject().put("uri", uri.toString()), "Импорт проекта")
     }
+    var pendingAccess by remember { mutableStateOf<String?>(null) }
+    val authenticate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = pendingAccess
+            pendingAccess = null
+            if (uri == null) StudioModel.job("unlock", title = "Разблокировка подключений")
+            else StudioModel.job("import_access", JSONObject().put("uri", uri), "Импорт подключений")
+        } else pendingAccess = null
+    }
+    @Suppress("DEPRECATION") // Системный PIN/биометрия для временного доступа ключа Keystore, API 30+.
+    fun authorize(uri: String? = null) {
+        pendingAccess = uri
+        val manager = context.getSystemService(KeyguardManager::class.java)
+        val intent = manager.createConfirmDeviceCredentialIntent("Подключения SocialMediaImage", "Доступ сохранится в памяти службы до её остановки")
+        if (intent == null) StudioModel.update { it.copy(error = "Установите PIN или пароль блокировки телефона") }
+        else authenticate.launch(intent)
+    }
+    val accessImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) authorize(uri.toString())
+    }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (!StudioModel.ui.busy && StudioModel.ui.status.length() == 0) StudioModel.job("initialize", title = "Открытие проекта")
@@ -74,7 +96,7 @@ private fun StudioScreen() {
     LaunchedEffect(ui.preview) {
         ui.preview?.let { url ->
             StudioModel.consumePreview()
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
             catch (_: ActivityNotFoundException) { StudioModel.update { it.copy(error = "Установите браузер для полного предпросмотра") } }
         }
     }
@@ -101,6 +123,7 @@ private fun StudioScreen() {
                     item {
                         Text("Локальный сайт", style = MaterialTheme.typography.headlineSmall)
                         Text("Предпросмотр всех страниц, сборки и полный пакет для внешней обработки.")
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("download_site", title = "Скачивание и сверка полного сайта") }) { Text("Скачать сайт с хостинга") }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }
                             OutlinedButton(enabled = ready, onClick = { StudioModel.job("build", JSONObject().put("mode", "production"), "Подготовка выпуска") }) { Text("Выпуск") }
@@ -148,6 +171,22 @@ private fun StudioScreen() {
                 }
                 2 -> FactsScreen(ui)
                 else -> Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Подключения", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (ui.connected) "Служба авторизована. Остановка сбросит доступ." else "Для подключения нужен PIN телефона. Профили не входят в рабочую папку и экспорт.")
+                    OutlinedButton(enabled = !ui.busy, onClick = { accessImport.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Импортировать подключения") }
+                    if (!ui.connected) Button(enabled = !ui.busy, onClick = { authorize() }) { Text("Разблокировать подключения") }
+                    OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("forget_access", title = "Удаление доступов") }) { Text("Удалить сохранённые доступы") }
+                    Text("GitHub", style = MaterialTheme.typography.titleLarge)
+                    Text("Получение сохраняет конфликтующие копии. Отправка создаёт черновой PR; после просмотра подтвердите слияние на GitHub.")
+                    OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_preview", title = "Сравнение локальной копии и GitHub") }) { Text("Сравнить с GitHub") }
+                    val syncId = ui.sync.text("id")
+                    if (syncId.isNotEmpty()) {
+                        Text("Коммит ${ui.sync.text("head").take(12)} · конфликтов: ${ui.sync.optInt("conflicts")}")
+                        for (change in ui.sync.optJSONArray("changes")?.objects().orEmpty().take(100)) Text(change.text("kind") + " · " + change.text("path"), style = MaterialTheme.typography.bodySmall)
+                        Button(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_pull", JSONObject().put("id", syncId), "Получение материалов GitHub") }) { Text("Получить, сохраняя конфликты") }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_push", JSONObject().put("id", syncId), "Отправка в отдельный черновой PR") }) { Text("Отправить в черновой PR") }
+                    }
+                    ui.draftUrl?.let { url -> TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }) { Text("Просмотреть PR на GitHub") } }
                     Text("Рабочее хранилище", style = MaterialTheme.typography.headlineSmall)
                     Text("Рабочий проект доступен для правки. Сборки и выпуски открываются только для чтения. Доступы к аккаунтам в эту папку не входят.")
                     Button(onClick = { openStorage(context) }) { Text("Открыть файловый менеджер") }
@@ -171,8 +210,9 @@ private fun ReleaseCard(release: JSONObject, enabled: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val id = release.text("id")
-            Text(if (release.text("mode") == "production") "Подготовленный выпуск" else "Предпросмотр", style = MaterialTheme.typography.titleMedium)
+            Text(when (release.text("mode")) { "production" -> "Подготовленный выпуск"; "downloaded" -> "Копия хостинга"; else -> "Предпросмотр" }, style = MaterialTheme.typography.titleMedium)
             Text(release.text("created_at") + " · страниц: " + release.optInt("pages"), style = MaterialTheme.typography.bodySmall)
+            if (release.has("source_matched") && !release.optBoolean("source_matched")) Text("Файлы сайта получены с сервера. Соответствие приложенных исходников этому сайту не подтверждено.", style = MaterialTheme.typography.bodySmall)
             val errors = release.optJSONArray("errors")?.length() ?: 0
             val checks = release.optJSONObject("validation")?.optInt("errors") ?: 0
             if (errors + checks > 0) Text("Замечаний, препятствующих выпуску: ${errors + checks}", color = MaterialTheme.colorScheme.error)
@@ -191,14 +231,23 @@ private fun FactsScreen(ui: StudioUi) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("Проверяемые факты", style = MaterialTheme.typography.headlineSmall)
+            OutlinedButton(enabled = ui.connected && !ui.busy, onClick = { StudioModel.job("collect_sources", title = "Сбор актуальных сведений репозиториев") }) { Text("Обновить источники GitHub") }
+            Text("Сведения API отделены от утверждённых фактов; полная история и измерения собираются существующим конвейером в Termux.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Поиск по фактам и источникам") }, modifier = Modifier.fillMaxWidth())
+        }
+        items(ui.sources.objects()) { source ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                Text(source.text("key"), style = MaterialTheme.typography.titleMedium)
+                Text(if (source.text("access") == "available") "Срез ${source.text("head").take(12)} · ${source.text("checked_at")}" else "UNKNOWN / AUTH REQUIRED · ${source.text("checked_at")}")
+                Text(source.text("evidence", source.text("source")), style = MaterialTheme.typography.bodySmall)
+            } }
         }
         items(values) { fact ->
             Card(Modifier.fillMaxWidth()) {
                 SelectionContainer {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(fact.text("id") + " · " + fact.text("class"), style = MaterialTheme.typography.titleMedium)
-                        Text(fact.text("claim", fact.text("text", fact.text("value"))))
+                        Text(fact.text("statement", fact.text("claim", fact.text("text", fact.text("value")))))
                         Text("Источники: " + fact.opt("evidence").toString(), style = MaterialTheme.typography.bodySmall)
                         if (fact.optBoolean("expired")) Text("Нужна повторная проверка · ${fact.text("recheck_by")}", color = MaterialTheme.colorScheme.error)
                     }

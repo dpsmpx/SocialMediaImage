@@ -47,7 +47,7 @@ class PreviewServer(root: File, private val aliases: List<String> = emptyList())
                 if (suffix == 0x0d0a0d0a) break
             }
             if (bytes.size() >= 16384) return respond(socket.getOutputStream(), 431, "Запрос слишком велик".toByteArray())
-            val lines = bytes.toString(Charsets.US_ASCII).split("\r\n")
+            val lines = bytes.toByteArray().toString(Charsets.US_ASCII).split("\r\n")
             val first = lines.first().split(' ')
             if (first.size != 3 || first[0] !in listOf("GET", "HEAD") || !first[1].startsWith('/')) return respond(socket.getOutputStream(), 405, byteArrayOf())
             val head = first[0] == "HEAD"

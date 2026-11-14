@@ -30,6 +30,13 @@ PRIVATE_NAMES = {".git", ".ssh", ".aws", ".secrets", ".env", "local.properties",
 PRIVATE_SUFFIXES = {".pem", ".key", ".keystore", ".jks", ".p12", ".pfx"}
 
 
+def check_secret_bytes(raw: bytes, name: str = "") -> None:
+    """Тот же детектор, что у CLI; значение секрета и имя файла в ошибку не выводятся."""
+    from ..secrets import scan_text
+    if any(level == "error" for level, _, _ in scan_text(raw.decode("utf-8", errors="ignore"))):
+        raise ValueError("В материалах обнаружены доступы. Уберите их из рабочего проекта перед обменом")
+
+
 def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
@@ -97,6 +104,7 @@ def copy_source(source: Path, target: Path) -> None:
             dest = target / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             value = digest(p)
+            check_secret_bytes(p.read_bytes())
             shutil.copyfile(p, dest)
             if digest(dest) != value or digest(p) != value:
                 raise ValueError("Файл изменён во время копирования: " + str(rel))
@@ -308,6 +316,7 @@ class Studio:
         try:
             with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as z:
                 for p in files(release):
+                    check_secret_bytes(p.read_bytes())
                     z.write(p, p.relative_to(release).as_posix())
                 z.writestr("package.json", json.dumps({"schema": "mobile-package/v1", "release": key,
                                                         "files": manifest(release)}, ensure_ascii=False))
@@ -327,6 +336,8 @@ class Studio:
             for p in source.iterdir():
                 if p.name not in SOURCE_DIRS:
                     raise ValueError("Неизвестная папка исходного пакета: " + p.name)
+            for p in files(source):
+                check_secret_bytes(p.read_bytes())
             # Неизвестная схема отклоняется до замены рабочей копии; ошибки фактов видны после импорта.
             from ..schema import errors as schema_errors
             cfg = yaml.safe_load((source / "data/website/site.yaml").read_text())
@@ -369,6 +380,37 @@ class Studio:
         aliases = [data.get("canonical_base", "")] + [v.get("base_url", "") for v in data.get("environments", {}).values()]
         return {"site": str(p / "site"), "aliases": aliases}
 
+    def adopt_download(self, folder: str, proof: dict) -> dict:
+        """Сверенная SFTP-копия, без выдуманной даты её прошлой публикации."""
+        path = Path(folder).resolve()
+        if path.parent != (self.root / "private").resolve() or not path.name.startswith("download-"):
+            raise ValueError("Неверная папка скачивания")
+        values = manifest(path)
+        if not values or values != proof or "index.html" not in values:
+            raise ValueError("Копия хостинга неполная")
+        for p in files(path):
+            check_secret_bytes(p.read_bytes())
+        index = (path / "index.html").read_text(errors="replace").lower()
+        if "домен не прилинкован" in index or "beget.com/parking" in index:
+            raise ValueError("На хостинге заглушка; последний выпуск не изменён")
+        key = uuid.uuid4().hex
+        pending = self.root / ("pending-" + key)
+        try:
+            pending.mkdir()
+            copy_source(self.workspace, pending / "source")
+            shutil.copytree(path, pending / "site")
+            if manifest(pending / "site") != values:
+                raise ValueError("Копия изменилась во время сохранения")
+            info = {"schema": "mobile-release/v1", "id": key, "created_at": now(), "mode": "downloaded",
+                    "source_matched": False, "files": values, "pages": sum(n.endswith(".html") for n in values),
+                    "errors": [], "validation": {"errors": 0, "warnings": 0}, "published_at": None, "downloaded_at": now()}
+            write_json(pending / "release.json", info)
+            pending.rename(self.releases / key)
+            write_json(self.state, {"last_release": key, "last_published_at": None, "downloaded_at": info["downloaded_at"]})
+            return info
+        finally:
+            shutil.rmtree(pending, ignore_errors=True)
+
     def call(self, command: str, data: dict | None = None):
         data = data or {}
         with LOCK, bound(self.workspace, self.trusted):
@@ -382,9 +424,33 @@ class Studio:
             if command == "import": return self.import_package(data["archive"])
             if command == "confirm_release": return self.confirm_release(data["id"], data["proof"])
             if command == "preview_info": return self.preview_info(data["id"])
+            if command == "adopt_download": return self.adopt_download(data["folder"], data["proof"])
+            if command == "sources":
+                p = self.root / "private/repository-observations.json"
+                return json.loads(p.read_text()) if p.exists() else {"repositories": []}
+            if command in {"sync_preview", "sync_pull", "sync_push", "collect_sources"}:
+                raise ValueError("Эта операция требует разблокированной службы")
             raise ValueError("Неизвестная операция")
 
 
 def invoke(root: str, trusted: str, command: str, payload: str = "{}") -> str:
     result = Studio(root, trusted).call(command, json.loads(payload))
+    return json.dumps(result, ensure_ascii=False, default=str)
+
+
+def connected(root: str, trusted: str, command: str, payload: str, access: str, lifetime=None) -> str:
+    """Доступ передаётся только из RAM службы, не сериализуется в рабочие файлы."""
+    from .github import GitHub, Sync, collect
+    studio, data, profile = Studio(root, trusted), json.loads(payload), json.loads(access)
+    with LOCK, bound(studio.workspace, studio.trusted):
+        github = profile.get("github") or {}
+        api = GitHub(github.get("token", ""), lifetime=lifetime)
+        if command == "collect_sources":
+            result = collect(studio, api)
+        else:
+            sync = Sync(studio, api, github.get("repository", ""))
+            if command == "sync_preview": result = sync.preview()
+            elif command == "sync_pull": result = sync.pull(data["id"])
+            elif command == "sync_push": result = sync.push(data["id"])
+            else: raise ValueError("Неизвестная подключённая операция")
     return json.dumps(result, ensure_ascii=False, default=str)

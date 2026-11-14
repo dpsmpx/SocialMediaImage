@@ -21,7 +21,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    lint { warningsAsErrors = true; abortOnError = true; disable += "OldTargetApi" }
+    lint { warningsAsErrors = true; abortOnError = true; disable += "OldTargetApi"; lintConfig = file("lint.xml") }
 }
 
 chaquopy {
@@ -36,7 +36,7 @@ chaquopy {
     }
 }
 
-val prepareEngine by tasks.registering(Sync::class) {
+val prepareEngine = tasks.register<Sync>("prepareEngine") {
     from(rootProject.file("tools/cs")) { into("tools/cs"); exclude("**/__pycache__/**") }
     from(rootProject.file("schemas")) { into("schemas") }
     into(layout.buildDirectory.dir("generated/python"))
@@ -45,7 +45,7 @@ val prepareEngine by tasks.registering(Sync::class) {
         destinationDir.resolve("schemas/__init__.py").writeText("")
     }
 }
-val prepareProject by tasks.registering(Exec::class) {
+val prepareProject = tasks.register<Exec>("prepareProject") {
     val output = layout.buildDirectory.dir("generated/project-assets")
     inputs.files(rootProject.fileTree("data"), rootProject.fileTree("content"), rootProject.fileTree("website"), rootProject.fileTree("assets"), rootProject.fileTree("schemas"), rootProject.file("mobile/tools/package_project.py"))
     outputs.dir(output)
@@ -55,7 +55,8 @@ androidComponents.onVariants { variant ->
     variant.sources.assets?.addStaticSourceDirectory(layout.buildDirectory.dir("generated/project-assets").get().asFile.path)
 }
 tasks.named("preBuild") { dependsOn(prepareEngine, prepareProject) }
-tasks.matching { it.name.startsWith("generate") && it.name.endsWith("PythonSources") }.configureEach { dependsOn(prepareEngine) }
+tasks.matching { it.name.endsWith("PythonSources") }.configureEach { dependsOn(prepareEngine) }
+tasks.matching { it.name.contains("lint", ignoreCase = true) || it.name.endsWith("Assets") && it.name != prepareProject.name }.configureEach { dependsOn(prepareProject) }
 
 dependencies {
     implementation(platform(libs.compose.bom))
@@ -63,6 +64,5 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.jsch)
-    implementation(libs.jgit)
     testImplementation(libs.junit)
 }

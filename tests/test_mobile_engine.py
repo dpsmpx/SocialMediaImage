@@ -71,6 +71,26 @@ class MobileEngineTest(unittest.TestCase):
             self.studio.call("import", {"archive": str(archive)})
         self.assertEqual(before, manifest(self.studio.workspace))
 
+    def test_opaque_named_access_file_is_not_exported(self):
+        secret = "gh" + "p_" + "x" * 36
+        (self.studio.workspace / "docs/ordinary.txt").write_text(secret)
+        with self.assertRaisesRegex(ValueError, "обнаружены доступы"):
+            self.studio.call("build")
+        self.assertEqual(list(self.studio.releases.iterdir()), [])
+
+    def test_downloaded_copy_has_unknown_publication_date_and_is_offline(self):
+        downloaded = self.studio.root / "private/download-test"
+        downloaded.mkdir()
+        (downloaded / "index.html").write_text("<html>Ранее опубликованный сайт</html>")
+        (downloaded / "a.css").write_text("body{}")
+        release = self.studio.call("adopt_download", {"folder": str(downloaded), "proof": manifest(downloaded)})
+        self.assertEqual(self.studio.status()["last_release"], release["id"])
+        self.assertIsNone(self.studio.status()["last_published_at"])
+        self.assertFalse(release["source_matched"])
+        shutil.rmtree(downloaded)
+        self.assertTrue((self.studio.release(release["id"]) / "site/a.css").is_file())
+        self.assertTrue(Path(self.studio.call("export")["file"]).exists())
+
     def test_archive_paths_links_duplicates_and_private_files_are_refused(self):
         cases = ["../escape", "/escape", "source/../../escape", "source\\escape", "C:/escape",
                  "source//escape", "source/.git/config", "source/key.pem", "source/.env"]
