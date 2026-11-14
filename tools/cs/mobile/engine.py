@@ -33,7 +33,17 @@ PRIVATE_SUFFIXES = {".pem", ".key", ".keystore", ".jks", ".p12", ".pfx"}
 def check_secret_bytes(raw: bytes, name: str = "") -> None:
     """Тот же детектор, что у CLI; значение секрета и имя файла в ошибку не выводятся."""
     from ..secrets import scan_text
-    if any(level == "error" for level, _, _ in scan_text(raw.decode("utf-8", errors="ignore"))):
+    text = raw.decode("utf-8", errors="ignore")
+    # 32 байта ключа метки сами по себе не отличимы от обычного хэша.
+    # Явный профиль подключений исключается целиком, при любом имени файла.
+    if text.lstrip("\ufeff \r\n\t").startswith("{"):
+        try:
+            profile = json.loads(text.lstrip("\ufeff"))
+        except (ValueError, RecursionError):
+            profile = None
+        if isinstance(profile, dict) and profile.get("schema") == "smi-access/v1":
+            raise ValueError("Профиль подключений не включается в рабочие материалы и обмен")
+    if any(level == "error" for level, _, _ in scan_text(text)):
         raise ValueError("В материалах обнаружены доступы. Уберите их из рабочего проекта перед обменом")
 
 

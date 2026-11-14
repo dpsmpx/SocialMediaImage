@@ -67,3 +67,8 @@ dependencies {
     implementation(libs.bouncycastle)
     testImplementation(libs.junit)
 }
+
+// Разные временные SSH-фикстуры требуют нового прогона, а не старого UP-TO-DATE.
+tasks.withType<Test>().configureEach {
+    inputs.property("smiSftpFixture", providers.environmentVariable("SMI_SFTP_FIXTURE").orElse(""))
+}

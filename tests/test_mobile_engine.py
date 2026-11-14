@@ -76,6 +76,10 @@ class MobileEngineTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "обнаружены доступы"):
             self.studio.call("build")
         self.assertEqual(list(self.studio.releases.iterdir()), [])
+        (self.studio.workspace / "docs/ordinary.txt").write_text(json.dumps({"schema": "smi-access/v1", "mark_key": "abcd" * 16}))
+        with self.assertRaisesRegex(ValueError, "Профиль подключений"):
+            self.studio.call("build")
+        self.assertEqual(list(self.studio.releases.iterdir()), [])
 
     def test_downloaded_copy_has_unknown_publication_date_and_is_offline(self):
         downloaded = self.studio.root / "private/download-test"

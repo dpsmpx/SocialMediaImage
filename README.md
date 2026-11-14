@@ -29,8 +29,10 @@ Author / Projects → Research / Facts → Canonical content → Adaptation → 
 
 Сборка: `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`
 (JDK 21, Android SDK 37, Python 3.12; wrapper и зависимости закреплены).
-SSH-интеграционный тест использует только локальную фикстуру с временными
-ключами (`SMI_SFTP_FIXTURE`); личные доступы для сборки не нужны.
+Полный Android-прогон на Linux: `python3 mobile/tools/check_android.py`
+(также нужны sshd и ssh-keygen). SSH-тест использует только loopback и
+временные ключи; личные доступы для сборки не нужны. Обычный Gradle-прогон
+без `SMI_SFTP_FIXTURE` пропускает только этот живой SSH-тест.
 
 ## Состояние на 4 октября 2026
 
