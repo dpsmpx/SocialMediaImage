@@ -1,0 +1,223 @@
+package com.dpsmpx.socialmediaimage
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.DocumentsContract
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { StudioScreen() }
+            }
+        }
+    }
+}
+
+private fun JSONObject.text(key: String, fallback: String = ""): String = if (isNull(key)) fallback else optString(key, fallback)
+private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StudioScreen() {
+    val context = LocalContext.current
+    val ui = StudioModel.ui
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var exportFile by remember { mutableStateOf<File?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val file = exportFile
+        if (uri != null && file != null) StudioModel.job("save_export", JSONObject().put("name", file.name).put("uri", uri.toString()), "Сохранение пакета")
+        exportFile = null
+    }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) StudioModel.job("import", JSONObject().put("uri", uri.toString()), "Импорт проекта")
+    }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (!StudioModel.ui.busy && StudioModel.ui.status.length() == 0) StudioModel.job("initialize", title = "Открытие проекта")
+        if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    LaunchedEffect(ui.export) {
+        ui.export?.let { file ->
+            exportFile = file
+            StudioModel.clearExport()
+            save.launch(file.name)
+        }
+    }
+    LaunchedEffect(ui.preview) {
+        ui.preview?.let { url ->
+            StudioModel.consumePreview()
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            catch (_: ActivityNotFoundException) { StudioModel.update { it.copy(error = "Установите браузер для полного предпросмотра") } }
+        }
+    }
+    val ready = ui.status.optBoolean("ready") && !ui.busy
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("SocialMediaImage") }) },
+        bottomBar = {
+            NavigationBar {
+                listOf("Сайт", "Материалы", "Факты", "Настройки").forEachIndexed { index, title ->
+                    NavigationBarItem(selected = index == tab, onClick = { tab = index }, icon = { Text(listOf("⌂", "☷", "✓", "⚙")[index]) }, label = { Text(title) })
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (ui.busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(ui.action, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            }
+            ui.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+            ui.message?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall) }
+            when (tab) {
+                0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Text("Локальный сайт", style = MaterialTheme.typography.headlineSmall)
+                        Text("Предпросмотр всех страниц, сборки и полный пакет для внешней обработки.")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }
+                            OutlinedButton(enabled = ready, onClick = { StudioModel.job("build", JSONObject().put("mode", "production"), "Подготовка выпуска") }) { Text("Выпуск") }
+                        }
+                        OutlinedButton(enabled = !ui.busy, onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать пакет") }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Последний опубликованный", style = MaterialTheme.typography.titleMedium)
+                                val last = ui.status.text("last_release")
+                                Text(if (last.isEmpty()) "На устройстве ещё нет подтверждённого выпуска" else ui.status.text("last_published_at", "Дата выпуска неизвестна"))
+                                if (last.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(enabled = ready, onClick = { StudioModel.job("preview", JSONObject().put("id", last), "Открытие выпуска") }) { Text("В браузере") }
+                                    OutlinedButton(enabled = ready, onClick = { StudioModel.job("export", title = "Экспорт опубликованного сайта") }) { Text("Скачать всё") }
+                                }
+                            }
+                        }
+                    }
+                    items(ui.status.optJSONArray("releases")?.objects().orEmpty()) { release ->
+                        ReleaseCard(release, ready)
+                    }
+                }
+                1 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Text("Материалы", style = MaterialTheme.typography.headlineSmall)
+                        Text("Просматривайте и проверяйте материалы. Изменения можно импортировать пакетом или внести через файловый менеджер.")
+                        Button(enabled = ready, onClick = { StudioModel.job("check", title = "Проверка материалов и фактов") }) { Text("Проверить всё") }
+                    }
+                    items(ui.materials.objects()) { item ->
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(item.text("id"), style = MaterialTheme.typography.titleMedium)
+                                for (v in item.optJSONArray("variants")?.objects().orEmpty()) {
+                                    TextButton(onClick = { selected = v }) { Text(v.text("id") + " · " + v.text("title")) }
+                                    Text("Одобрение: " + when (v.text("approval")) { "valid" -> "версия подтверждена"; "invalid" -> "материал изменён"; else -> "ожидается" }, style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(enabled = ready, onClick = { StudioModel.job("check", JSONObject().put("item", item.text("id")), "Проверка материала") }) { Text("Проверить факты") }
+                            }
+                        }
+                    }
+                    items(ui.findings.optJSONArray("findings")?.objects().orEmpty()) { finding ->
+                        Text(finding.text("message"), color = if (finding.text("level") == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                2 -> FactsScreen(ui)
+                else -> Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Рабочее хранилище", style = MaterialTheme.typography.headlineSmall)
+                    Text("Рабочий проект доступен для правки. Сборки и выпуски открываются только для чтения. Доступы к аккаунтам в эту папку не входят.")
+                    Button(onClick = { openStorage(context) }) { Text("Открыть файловый менеджер") }
+                    OutlinedButton(onClick = { openStorage(context, true) }) { Text("Выбрать папку через Android") }
+                    OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("refresh", title = "Обновление рабочей копии") }) { Text("Перечитать файлы") }
+                    OutlinedButton(onClick = { context.startService(Intent(context, StudioService::class.java).putExtra("command", "stop")) }) { Text("Остановить службу") }
+                    Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    selected?.let { v ->
+        AlertDialog(onDismissRequest = { selected = null }, confirmButton = { TextButton(onClick = { selected = null }) { Text("Закрыть") } },
+            title = { Text(v.text("title", v.text("id"))) },
+            text = { SelectionContainer { Text(v.text("text"), Modifier.verticalScroll(rememberScrollState())) } })
+    }
+}
+
+@Composable
+private fun ReleaseCard(release: JSONObject, enabled: Boolean) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val id = release.text("id")
+            Text(if (release.text("mode") == "production") "Подготовленный выпуск" else "Предпросмотр", style = MaterialTheme.typography.titleMedium)
+            Text(release.text("created_at") + " · страниц: " + release.optInt("pages"), style = MaterialTheme.typography.bodySmall)
+            val errors = release.optJSONArray("errors")?.length() ?: 0
+            val checks = release.optJSONObject("validation")?.optInt("errors") ?: 0
+            if (errors + checks > 0) Text("Замечаний, препятствующих выпуску: ${errors + checks}", color = MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = enabled, onClick = { StudioModel.job("preview", JSONObject().put("id", id), "Открытие локального сайта") }) { Text("В браузере") }
+                OutlinedButton(enabled = enabled, onClick = { StudioModel.job("export", JSONObject().put("id", id), "Подготовка полного пакета") }) { Text("Скачать всё") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FactsScreen(ui: StudioUi) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val values = ui.facts.objects().filter { query.isBlank() || it.toString().contains(query, ignoreCase = true) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Проверяемые факты", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Поиск по фактам и источникам") }, modifier = Modifier.fillMaxWidth())
+        }
+        items(values) { fact ->
+            Card(Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(fact.text("id") + " · " + fact.text("class"), style = MaterialTheme.typography.titleMedium)
+                        Text(fact.text("claim", fact.text("text", fact.text("value"))))
+                        Text("Источники: " + fact.opt("evidence").toString(), style = MaterialTheme.typography.bodySmall)
+                        if (fact.optBoolean("expired")) Text("Нужна повторная проверка · ${fact.text("recheck_by")}", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openStorage(context: android.content.Context, picker: Boolean = false) {
+    val authority = context.packageName + ".documents"
+    val tree = DocumentsContract.buildTreeDocumentUri(authority, "root")
+    val document = DocumentsContract.buildDocumentUriUsingTree(tree, "root")
+    val intent = if (picker) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, document)
+    else Intent(Intent.ACTION_VIEW).setDataAndType(document, DocumentsContract.Document.MIME_TYPE_DIR)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+    try { context.startActivity(if (picker) intent else Intent.createChooser(intent, "Открыть хранилище")) }
+    catch (_: ActivityNotFoundException) {
+        if (!picker) openStorage(context, true)
+        else StudioModel.update { it.copy(error = "Системный выбор документов недоступен") }
+    }
+}

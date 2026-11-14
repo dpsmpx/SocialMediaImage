@@ -29,3 +29,12 @@ build/
 Thumbs.db
 .idea/
 .vscode/
+
+# Android / Python сборки (Д56)
+.gradle/
+local.properties
+**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
