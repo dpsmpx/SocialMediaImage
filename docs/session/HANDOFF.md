@@ -1,5 +1,22 @@
 # Передача между сессиями
 
+**14.11.2026 — итог: dev.2 опубликован, PR #34.**
+APK 0.1.0-dev.2, versionCode 2, source bfa537d8006b613f559175af60fe24212f97d388.
+В apk_debug 77a37e9 лежат APK/build.json/SHA256SUMS; remote ref и blob
+сверены. 85 857 906 байт, SHA256 2118b483…1058ac76, прежний сертификат.
+Добавлена полноценная подготовка нового канона и общая с CLI проверка
+истории, без автоматического одобрения. 284 теста: 281 PASS + 3 Chromium
+skips, portable affected/full-fast PASS. Android 3/3 (настоящий SFTP),
+assemble и строгий Lint PASS; Kotlin-предупреждений нет. app.imy/runtime
+побайтно сверены с исходниками, ZIP/подпись проверены. Отчёт:
+docs/mobile/RELEASE_0.1.0-dev.2.md. После этого APK коммит только с отчётом.
+Логи smi-dev2-full.log, smi-dev2-final-android.log; APK/XML/Lint/build.json
+/workspace/studio-env/smi-release-dev2. Dev.1 доступен в истории ветки.
+PR готов к просмотру после финальной записи; main не менялся.
+Личные подключения/телефон/хостинг — TODO, публикаций из облака нет.
+Перед концом убрать RAM-ссылки Gradle/build и свой SMI ANDROID LIMITS;
+актуальная среда описывается /workspace/studio-env/SMI_ANDROID_HANDOFF.md.
+
 **14.11.2026 — дополнение dev.2: общий контроль истории канона.**
 После выпуска dev.1 найден пробел мобильного пути: check не включал
 структуру/хэши истории CLI, а новый unsealed-канон нельзя было подготовить
