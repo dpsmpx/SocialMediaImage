@@ -60,7 +60,7 @@ class StudioService : Service() {
                     "publish_post" -> {
                         val profile = access ?: throw IllegalStateException("Разблокируйте подключения")
                         val result = JSONObject(engine.connected(command, data, profile, lifetime))
-                        val message = result.optString("status") + " · " + result.optJSONArray("notes").toString()
+                        val message = result.optString("status") + " · " + result.optJSONArray("notes")?.toString().orEmpty()
                         StudioModel.update { it.copy(message = message) }
                         resultNotification("Результат публикации", message.take(200))
                     }

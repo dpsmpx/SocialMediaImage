@@ -15,8 +15,8 @@ class HostingIntegrationTest {
         root.deleteRecursively(); root.mkdirs()
         val initial = mapOf("index.html" to "<html>previous</html>", "style.css" to "old", "old.txt" to "retired")
         initial.forEach { (name, value) -> File(root, name).writeText(value) }
-        val protected = File(root, ".well-known/acme-challenge/certificate").apply { parentFile.mkdirs(); writeText("keep") }
-        val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(), System.getProperty("user.name"),
+        val protected = File(root, ".well-known/acme-challenge/certificate").apply { requireNotNull(parentFile).mkdirs(); writeText("keep") }
+        val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(), requireNotNull(System.getProperty("user.name")),
             root.canonicalPath, File(fixture, "client").readText(), "", File(fixture, "known_hosts").readText())
         val local = Files.createTempDirectory("smi-upload-").toFile()
         val download = Files.createTempDirectory("smi-download-").toFile()

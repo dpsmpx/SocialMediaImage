@@ -69,8 +69,8 @@ class StudioDocumentsProvider : DocumentsProvider() {
             if ('/' in e.id) flags = flags or Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
         }
         val values = mapOf(Document.COLUMN_DOCUMENT_ID to e.id, Document.COLUMN_DISPLAY_NAME to e.name,
-            Document.COLUMN_MIME_TYPE to if (directory) Document.MIME_TYPE_DIR else PreviewServer.mime(e.file!!.extension).substringBefore(';'),
-            Document.COLUMN_FLAGS to flags, Document.COLUMN_SIZE to if (directory) 0 else e.file!!.length(),
+            Document.COLUMN_MIME_TYPE to if (directory) Document.MIME_TYPE_DIR else PreviewServer.mime(e.file.extension).substringBefore(';'),
+            Document.COLUMN_FLAGS to flags, Document.COLUMN_SIZE to if (directory) 0 else e.file.length(),
             Document.COLUMN_LAST_MODIFIED to (e.file?.lastModified() ?: 0))
         cursor.addRow(cursor.columnNames.map { values[it] })
     }
