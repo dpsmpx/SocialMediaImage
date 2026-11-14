@@ -1,8 +1,8 @@
 # SocialMediaImage — Android-сборки
 
-[Скачать SocialMediaImage 0.1.0-dev.1](SocialMediaImage-0.1.0-dev.1.apk?raw=true).
-Самостоятельное приложение, Android 11+, arm64-v8a/x86_64. 92 915 541 байт.
-Это debug APK для проверки. Пакет com.dpsmpx.socialmediaimage, versionCode 1.
+[Скачать SocialMediaImage 0.1.0-dev.2](SocialMediaImage-0.1.0-dev.2.apk?raw=true).
+Самостоятельное приложение, Android 11+, arm64-v8a/x86_64. 85 857 906 байт.
+Это debug APK для проверки. Пакет com.dpsmpx.socialmediaimage, versionCode 2.
 
 После установки: «Сайт → Собрать просмотр → В браузере». Подключения
 импортируются только на устройстве через «Настройки» с PIN. Внутри есть
@@ -14,14 +14,19 @@ Telegram и ручные пакеты прочих соцсетей. Метка 
 анализ Git выполняются экспортированным конвейером Termux. ИИ,
 редактор статей, точное расписание и управление панелью Beget не входят.
 
-[Руководство подключения](https://github.com/dpsmpx/SocialMediaImage/blob/a03a3356f065105db570465fddcf4c1794e123f1/docs/mobile/CONNECTIONS.md).
+[Руководство подключения](https://github.com/dpsmpx/SocialMediaImage/blob/bfa537d8006b613f559175af60fe24212f97d388/docs/mobile/CONNECTIONS.md).
 [Код и описание PR #34](https://github.com/dpsmpx/SocialMediaImage/pull/34).
 
-Исходный коммит APK: a03a3356f065105db570465fddcf4c1794e123f1.
+Исходный коммит APK: bfa537d8006b613f559175af60fe24212f97d388.
 SHA256/размер/сертификат/проверки — build.json и SHA256SUMS.
-Python: 279 PASS + 3 штатных Chromium skips; Android: 3/3, реальный
+Python: 281 PASS + 3 штатных Chromium skips; Android: 3/3, реальный
 loopback SFTP, строгий Lint PASS. Подпись и содержимое APK проверены.
 
 Приёмка на Redmi с личными подключениями остаётся за автором.
 Реальный сайт/соцсети из облака не публиковались; выкладка после
 восстановления хостинга запускается автором из приложения.
+
+В dev.2 общий с CLI контроль истории канона: изменение зафиксированного
+текста блокируется. Новую импортированную версию можно проверить и
+подготовить из приложения; одобрение остаётся отдельным действием.
+Предыдущий dev.1 сохранён в истории f3ec4d5.
