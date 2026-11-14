@@ -1,0 +1,41 @@
+{
+  "schema": "android-build/v1",
+  "application_id": "com.dpsmpx.socialmediaimage",
+  "version": "0.1.0-dev.1",
+  "version_code": 1,
+  "source_repository": "dpsmpx/SocialMediaImage",
+  "source_commit": "a03a3356f065105db570465fddcf4c1794e123f1",
+  "file": "SocialMediaImage-0.1.0-dev.1.apk",
+  "sha256": "50fa49a7809081ed8fa8ba63266547a618239fab93bbc96a9c6b9a3526333ad1",
+  "bytes": 92915541,
+  "min_sdk": 30,
+  "target_sdk": 36,
+  "abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "signing": "debug-v2",
+  "certificate_sha256": "89b2d0f1a7c847b8e0000ab017261e0874dd4251874f6ccd801bc2a6ca5daf98",
+  "checks": {
+    "python_affected": {
+      "total": 282,
+      "passed": 279,
+      "skipped_chromium": 3
+    },
+    "python_portable_full_fast": {
+      "total": 282,
+      "passed": 279,
+      "skipped_chromium": 3
+    },
+    "android_unit": {
+      "passed": 3,
+      "skipped": 0,
+      "real_loopback_sftp": true
+    },
+    "lint": "PASS",
+    "apk_signature": "PASS",
+    "zip_and_embedded_runtime": "PASS"
+  },
+  "device_acceptance": "pending: Redmi, own connections and restored hosting; TODO.md",
+  "production_published": false
+}
