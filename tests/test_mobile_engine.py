@@ -56,11 +56,10 @@ class MobileEngineTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.studio.call("confirm_release", {"id": release["id"], "proof": {"files": {}}})
         self.assertIsNone(self.studio.status()["last_release"])
-        done = self.studio.call("confirm_release", {"id": release["id"], "proof": {"files": release["files"]}})
-        self.assertEqual(self.studio.status()["last_release"], release["id"])
-        self.assertTrue(done["published_at"])
-        exported = self.studio.call("export")
-        self.assertTrue(Path(exported["file"]).is_file())
+        # Даже правильная карта хостинга не делает непомеченную сборку разрешённой.
+        with self.assertRaisesRegex(ValueError, "метка"):
+            self.studio.call("confirm_release", {"id": release["id"], "proof": {"files": release["files"]}})
+        self.assertIsNone(self.studio.status()["last_release"])
 
     def test_malformed_import_keeps_whole_existing_project(self):
         before = manifest(self.studio.workspace)

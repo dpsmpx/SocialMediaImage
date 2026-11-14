@@ -79,10 +79,12 @@ def _parse_ts(s: str) -> _dt.datetime:
 class Publisher:
     def __init__(self, repo: Repo, mode: str = "dry-run", *, credentials: EnvCredentialStore | None = None,
                  adapter_factory: Callable | None = None, clock: Callable[[], float] = time.time,
-                 sleep: Callable[[float], None] = time.sleep, now: Callable[[], str] = now_iso):
+                 sleep: Callable[[float], None] = time.sleep, now: Callable[[], str] = now_iso,
+                 canonical_in_git: Callable | None = None):
         if mode not in MODES:
             raise ValueError(f"режим {mode}: {MODES}")
         self.repo, self.mode = repo, mode
+        self.canonical_in_git = canonical_in_git
         self.credentials = credentials or EnvCredentialStore(meta_file=repo.path("local", "credentials.yaml"))
         self.clock, self.sleep, self.now = clock, sleep, now
         self.policy = repo.policy()
@@ -165,7 +167,7 @@ class Publisher:
                 f"{plan.variant.id}: устарел — {', '.join(stale)} (Д28)")
         if env == "production" and (self.policy.get("outage") or {}).get("require_canonical_in_git", True):
             cv = plan.item.canon(plan.variant.m("source_version"))
-            if cv is not None and not _in_git(self.repo, cv.path):
+            if cv is not None and not (self.canonical_in_git or _in_git)(self.repo, cv.path):
                 E(f"канон v{cv.version} не закоммичен — сначала сохранить канон в Git (§108)")
         if env == "production" and plan.variant.platform != "website" and \
                 (self.policy.get("outage") or {}).get("require_website_published_before_social"):

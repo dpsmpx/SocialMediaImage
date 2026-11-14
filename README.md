@@ -16,6 +16,22 @@ Author / Projects → Research / Facts → Canonical content → Adaptation → 
   → Website (dpsmpx.com) → Platform adapters → Publication journal → Analytics → Strategy (решения автора)
 ```
 
+## Android-приложение
+
+Самостоятельный пакет `com.dpsmpx.socialmediaimage`, Android 11+.
+Полный локальный сайт в браузере, неизменяемые выпуски и ZIP-пакеты,
+проверки фактов, источники GitHub, публикации и SAF-хранилище для
+Проводника/Total Commander. Встроенного ИИ и редактора статей нет.
+Профили подключений импортируются на устройстве; рабочие доступы
+не включаются в APK. Порядок установки, подключения и выпуска —
+[руководство Android](docs/mobile/CONNECTIONS.md),
+[объём версии и план](docs/mobile/ANDROID.md).
+
+Сборка: `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`
+(JDK 21, Android SDK 37, Python 3.12; wrapper и зависимости закреплены).
+SSH-интеграционный тест использует только локальную фикстуру с временными
+ключами (`SMI_SFTP_FIXTURE`); личные доступы для сборки не нужны.
+
 ## Состояние на 4 октября 2026
 
 | что | состояние |

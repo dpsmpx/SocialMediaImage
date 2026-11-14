@@ -98,9 +98,13 @@ def fingerprint(values: dict) -> str:
 
 def copy_source(source: Path, target: Path) -> None:
     before = {}
+    total = 0
     for directory in SOURCE_DIRS:
         for p in files(source / directory):
             rel = p.relative_to(source)
+            total += p.stat().st_size
+            if total > MAX_TOTAL or len(before) >= MAX_FILES:
+                raise ValueError("Превышен общий размер исходного проекта")
             dest = target / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             value = digest(p)
@@ -111,6 +115,9 @@ def copy_source(source: Path, target: Path) -> None:
             before[rel.as_posix()] = value
     if not before:
         raise ValueError("В проекте нет рабочих материалов")
+    after = {p.relative_to(source).as_posix(): digest(p) for directory in SOURCE_DIRS for p in files(source / directory)}
+    if before != after:
+        raise ValueError("Проект изменился во время копирования; повторите операцию")
 
 
 def extract(archive: Path, out: Path) -> None:
@@ -216,7 +223,7 @@ class Studio:
         for p in self.releases.glob("*/release.json"):
             if ID.fullmatch(p.parent.name):
                 releases.append(json.loads(p.read_text()))
-        return {"ready": (self.workspace / "data/website/site.yaml").is_file(),
+        return {"needs_recovery": (self.root / "private/sftp-journal.properties").exists(), "ready": (self.workspace / "data/website/site.yaml").is_file(),
                 "last_release": state.get("last_release"), "last_published_at": state.get("last_published_at"),
                 "releases": sorted(releases, key=lambda r: r.get("created_at", ""), reverse=True)}
 
@@ -287,7 +294,8 @@ class Studio:
                                 if v.platform == "website" and approval_state(v) == "valid")
                 findings = self._check_at(source)
                 result = build(repo, mode, pending / "site", include=include if mode == "production" else (), drafts=mode == "staging")
-            info = {"schema": "mobile-release/v1", "id": key, "created_at": now(), "mode": mode,
+            from ..mark.release import objects
+            info = {"objects": objects(result.entries), "schema": "mobile-release/v1", "id": key, "created_at": now(), "mode": mode,
                     "source": fingerprint(manifest(source)), "files": manifest(pending / "site"),
                     "pages": len(result.pages), "errors": result.errors,
                     "validation": findings, "published_at": None}
@@ -305,19 +313,27 @@ class Studio:
         finally:
             self.workspace = old
 
-    def export(self, key: str | None = None) -> dict:
+    def export(self, key: str | None = None, termux: bool = False) -> dict:
         if key is None:
             key = self.status().get("last_release")
             if not key:
                 raise ValueError("Опубликованный сайт ещё не сохранён на устройстве")
         release = self.release(key)
-        target = self.exports / ("site-" + key + ".zip")
+        target = self.exports / (("termux-" if termux else "site-") + key + ".zip")
         temp = target.with_suffix(".part")
         try:
             with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as z:
                 for p in files(release):
                     check_secret_bytes(p.read_bytes())
                     z.write(p, p.relative_to(release).as_posix())
+                if termux:
+                    runtime = self.trusted / "termux-runtime.zip"
+                    if not runtime.is_file():
+                        raise ValueError("Переустановите приложение: runtime Termux отсутствует")
+                    z.write(runtime, "runtime.zip")
+                    z.writestr("run-termux.py", "from pathlib import Path\nimport sys, zipfile\nr=Path(__file__).resolve().parent\nwith zipfile.ZipFile(r/'runtime.zip') as z: z.extractall(r/'runtime')\nsys.path.insert(0,str(r/'runtime'))\nfrom tools.cs.mobile.termux import main\nmain(r)\n")
+                    z.writestr("collect-termux.py", "from pathlib import Path\nimport sys, zipfile\nr=Path(__file__).resolve().parent\nwith zipfile.ZipFile(r/'runtime.zip') as z: z.extractall(r/'runtime')\nsys.path.insert(0,str(r/'runtime'))\nfrom tools.cs.mobile.termux import collect_workflow\ncollect_workflow(r)\n")
+                    z.writestr("TERMUX.txt", "Один раз: pkg install python python-numpy python-pillow git\npip install PyYAML==6.0.3 jsonschema==4.17.3 pyrsistent==0.20.0 attrs==26.1.0\nДля полного анализа истории: python collect-termux.py (нужны ваши полные Git-клоны).\nРаспакуйте весь пакет в домашнюю папку Termux; python run-termux.py\nИспользуется существующий ключ ~/.config/dpsmpx/mark.key. Ключ не включается в пакет.\nИмпортируйте marked-*.zip в приложение. Этот шаг не выкладывает сайт.\n")
                 z.writestr("package.json", json.dumps({"schema": "mobile-package/v1", "release": key,
                                                         "files": manifest(release)}, ensure_ascii=False))
             os.replace(temp, target)
@@ -368,7 +384,18 @@ class Studio:
             raise ValueError("Эта сборка не разрешена для публикации")
         if manifest(p / "site") != info["files"] or proof.get("files") != info["files"]:
             raise ValueError("Файлы выпуска или подтверждение хостинга не совпадают")
+        if (info.get("receipt") or {}).get("files") != info["files"] or not info.get("marked"):
+            raise ValueError("Перед публикацией нужна проверенная метка сборки")
         info["published_at"] = now()
+        # Публичный реестр происхождения сохраняется в рабочей копии и пойдёт в GitHub.
+        receipt = info["receipt"]
+        record = {"schema": "site-release/v1", "id": "mobile-" + key,
+                  "site": "production", "commit": None, "key_id": receipt["key_id"],
+                  "methods": sorted({f["method"] for f in receipt["records"] if f.get("method")}), "files": receipt["records"]}
+        from ..mark.release import manifest_bytes
+        path = self.workspace / "data/provenance/site-releases" / record["id"] / "manifest.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(manifest_bytes(record))
         write_json(p / "release.json", info)
         write_json(self.state, {"last_release": key, "last_published_at": info["published_at"]})
         return info
@@ -414,13 +441,16 @@ class Studio:
     def call(self, command: str, data: dict | None = None):
         data = data or {}
         with LOCK, bound(self.workspace, self.trusted):
+            if command in {"post_detail", "prepare_variant", "approve_variant", "export_post", "record_manual", "reconcile_post", "publications"}:
+                from .publications import action
+                return action(self, command, data)
             if command == "status": return self.status()
             if command == "bootstrap": return self.bootstrap(data["archive"])
             if command == "materials": return self.materials()
             if command == "facts": return self.facts()
             if command == "check": return self.check(data.get("item"))
             if command == "build": return self.build(data.get("mode", "staging"))
-            if command == "export": return self.export(data.get("id"))
+            if command == "export": return self.export(data.get("id"), data.get("termux", False))
             if command == "import": return self.import_package(data["archive"])
             if command == "confirm_release": return self.confirm_release(data["id"], data["proof"])
             if command == "preview_info": return self.preview_info(data["id"])
@@ -443,6 +473,14 @@ def connected(root: str, trusted: str, command: str, payload: str, access: str, 
     from .github import GitHub, Sync, collect
     studio, data, profile = Studio(root, trusted), json.loads(payload), json.loads(access)
     with LOCK, bound(studio.workspace, studio.trusted):
+        if command in {"import_marked", "publish_candidate"}:
+            from .release import action
+            result = action(studio, command, data, profile)
+            return json.dumps(result, ensure_ascii=False, default=str)
+        if command in {"publish_post", "post_detail"}:
+            from .publications import action
+            result = action(studio, command, data, profile, lifetime)
+            return json.dumps(result, ensure_ascii=False, default=str)
         github = profile.get("github") or {}
         api = GitHub(github.get("token", ""), lifetime=lifetime)
         if command == "collect_sources":

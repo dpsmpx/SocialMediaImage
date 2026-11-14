@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from .engine import SOURCE_DIRS, MAX_FILE, MAX_TOTAL, files, fingerprint, manifest, now, public_path, write_json
+from .engine import SOURCE_DIRS, MAX_FILE, MAX_TOTAL, files, fingerprint, manifest, now, public_path, write_json, copy_source
 
 SLUG = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -152,6 +152,8 @@ class Sync:
         pending = self.studio.root / ("github-pull-" + uuid.uuid4().hex)
         backup = self.studio.root / "backups" / ("github-" + uuid.uuid4().hex)
         pending.mkdir()
+        merged = self.studio.root / ("github-merged-" + uuid.uuid4().hex)
+        replaced = False
         try:
             total = 0
             for name, sha in value["remote"]["files"].items():
@@ -172,41 +174,52 @@ class Sync:
                 raise ValueError("Настройка сайта GitHub не прошла проверку")
             if value["local"] != self.local():
                 raise ValueError("Файлы изменились во время скачивания")
-            backup.mkdir(parents=True)
-            shutil.copytree(self.studio.workspace, backup / "local")
+            copy_source(self.studio.workspace, merged)
             for change in value["changes"]:
                 if change["kind"] == "local":
                     continue
                 name = change["path"]
-                source, dest = pending / name, self.studio.workspace / name
+                source, dest = pending / name, merged / name
                 if change["kind"] == "conflict":
                     if source.exists():
-                        dest = self.studio.workspace / "data/sync-conflicts" / value["id"] / name
+                        dest = merged / "data/sync-conflicts" / value["id"] / name
                     else:
-                        write_json(self.studio.workspace / "data/sync-conflicts" / value["id"] / (name + ".deleted.json"), {"deleted_on_github": name})
+                        write_json(merged / "data/sync-conflicts" / value["id"] / (name + ".deleted.json"), {"deleted_on_github": name})
                         continue
                 if source.is_file():
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, dest)
                 else:
                     dest.unlink(missing_ok=True)
+            if value["local"] != self.local():
+                raise ValueError("Файлы изменились во время подготовки; рабочая копия сохранена")
+            backup.mkdir(parents=True)
+            self.studio.workspace.rename(backup / "local")
+            replaced = True
+            try:
+                merged.rename(self.studio.workspace)
+            except BaseException:
+                (backup / "local").rename(self.studio.workspace)
+                replaced = False
+                raise
             write_json(self.state, value["remote"])
             self.plan.unlink(missing_ok=True)
             return {"conflicts": sum(c["kind"] == "conflict" for c in value["changes"]), "backup": backup.name}
         except BaseException:
             # В случае ошибки записи возвращается полная прежняя копия, а не смесь версий.
-            if (backup / "local").exists():
+            if replaced and (backup / "local").exists():
                 shutil.rmtree(self.studio.workspace)
-                shutil.copytree(backup / "local", self.studio.workspace)
+                (backup / "local").rename(self.studio.workspace)
             raise
         finally:
             shutil.rmtree(pending, ignore_errors=True)
+            shutil.rmtree(merged, ignore_errors=True)
 
     def push(self, plan_id: str) -> dict:
         value = self._plan(plan_id)
         if any(c["kind"] in {"conflict", "remote"} for c in value["changes"]):
             raise ValueError("Сначала получите изменения GitHub и разберите конфликты")
-        if (self.studio.workspace / "data/sync-conflicts").exists() and any((self.studio.workspace / "data/sync-conflicts").rglob("*")):
+        if (self.studio.workspace / "data/sync-conflicts").exists() and any(p.is_file() for p in (self.studio.workspace / "data/sync-conflicts").rglob("*")):
             raise ValueError("Разберите сохранённые конфликты перед отправкой")
         checks = self.studio.check()
         if checks["errors"]:

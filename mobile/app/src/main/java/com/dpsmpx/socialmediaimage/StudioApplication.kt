@@ -38,6 +38,9 @@ data class StudioUi(
     val sources: JSONArray = JSONArray(),
     val sync: JSONObject = JSONObject(),
     val draftUrl: String? = null,
+    val releasePlan: JSONObject? = null,
+    val post: JSONObject? = null,
+    val publications: JSONArray = JSONArray(),
 )
 
 /** Только UI-снимки; доступы не входят в состояние Compose, Intent, Bundle или savedState. */
@@ -70,6 +73,10 @@ class ContentEngine(private val context: Context) {
     fun prepare() {
         root.mkdirs()
         if (!Python.isStarted()) Python.start(AndroidPlatform(context))
+        if (!File(trusted, "termux-runtime.zip").isFile) {
+            trusted.mkdirs()
+            context.assets.open("termux-runtime.zip").use { source -> File(trusted, "termux-runtime.zip").outputStream().use { source.copyTo(it) } }
+        }
         if (!File(trusted, "schemas/site.schema.json").isFile) {
             trusted.mkdirs()
             ZipInputStream(context.assets.open("schemas.zip")).use { zip ->
@@ -107,6 +114,7 @@ class ContentEngine(private val context: Context) {
         val materials = if (ready) list("materials") else JSONArray()
         val facts = if (ready) list("facts") else JSONArray()
         val sources = if (ready) call("sources").optJSONArray("repositories") ?: JSONArray() else JSONArray()
-        StudioModel.update { it.copy(status = status, materials = materials, facts = facts, sources = sources) }
+        val publications = if (ready) list("publications") else JSONArray()
+        StudioModel.update { it.copy(status = status, materials = materials, facts = facts, sources = sources, publications = publications) }
     }
 }

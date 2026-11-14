@@ -108,6 +108,9 @@ PyPI с Android.
   не исполняемый код из импортированных пакетов.
 - JSch 2.28.7 (BSD): SSH/SFTP на JVM. GitHub синхронизируется через
   официальный REST API; JGit в APK не включён.
+- Bouncy Castle bcprov-jdk18on 1.87 (MIT): Ed25519/Ed448 для JSch на
+  Android, без замены системного provider. Требование — README mwiede/jsch;
+  версия и суммы закреплены в Gradle. Только crypto, без JGit/SSH-бинарника.
 - JUnit 4.13.2 (EPL): только тесты приложения.
 
 Сторонние зависимости не дают доступов к аккаунтам. Секреты автора

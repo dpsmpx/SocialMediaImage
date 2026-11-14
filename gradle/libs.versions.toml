@@ -7,6 +7,7 @@ activity = "1.13.0"
 core = "1.18.0"
 jsch = "2.28.7"
 junit = "4.13.2"
+bouncycastle = "1.87"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
@@ -15,6 +16,8 @@ activity-compose = { module = "androidx.activity:activity-compose", version.ref 
 androidx-core = { module = "androidx.core:core", version.ref = "core" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
 junit = { module = "junit:junit", version.ref = "junit" }
+
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

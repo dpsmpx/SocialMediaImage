@@ -47,7 +47,7 @@ val prepareEngine = tasks.register<Sync>("prepareEngine") {
 }
 val prepareProject = tasks.register<Exec>("prepareProject") {
     val output = layout.buildDirectory.dir("generated/project-assets")
-    inputs.files(rootProject.fileTree("data"), rootProject.fileTree("content"), rootProject.fileTree("website"), rootProject.fileTree("assets"), rootProject.fileTree("schemas"), rootProject.file("mobile/tools/package_project.py"))
+    inputs.files(listOf("data", "content", "website", "assets", "schemas", "templates", "prompts", "docs", "dpprofile", "tools/cs").map { rootProject.fileTree(it) { exclude("**/__pycache__/**") } }, rootProject.file("mobile/tools/package_project.py"))
     outputs.dir(output)
     commandLine("python3", rootProject.file("mobile/tools/package_project.py"), rootProject.projectDir, output.get().asFile)
 }
@@ -64,5 +64,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.jsch)
+    implementation(libs.bouncycastle)
     testImplementation(libs.junit)
 }

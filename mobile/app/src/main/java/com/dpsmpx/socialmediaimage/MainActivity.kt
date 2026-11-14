@@ -42,8 +42,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun JSONObject.text(key: String, fallback: String = ""): String = if (isNull(key)) fallback else optString(key, fallback)
-private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+internal fun JSONObject.text(key: String, fallback: String = ""): String = if (isNull(key)) fallback else optString(key, fallback)
+internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +52,9 @@ private fun StudioScreen() {
     val ui = StudioModel.ui
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var reconcile by remember { mutableStateOf<JSONObject?>(null) }
+    var reconcileUrl by remember { mutableStateOf("") }
+    var help by remember { mutableStateOf(false) }
     var exportFile by remember { mutableStateOf<File?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val file = exportFile
@@ -80,6 +83,9 @@ private fun StudioScreen() {
     }
     val accessImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) authorize(uri.toString())
+    }
+    val markedImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) StudioModel.job("import_marked", JSONObject().put("uri", uri.toString()), "Проверка пакета с меткой")
     }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -128,6 +134,11 @@ private fun StudioScreen() {
                             Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }
                             OutlinedButton(enabled = ready, onClick = { StudioModel.job("build", JSONObject().put("mode", "production"), "Подготовка выпуска") }) { Text("Выпуск") }
                         }
+                        if (ui.status.optBoolean("needs_recovery")) {
+                            Text("Есть незавершённая выкладка. Подключите прежний SSH-профиль и восстановите её.", color = MaterialTheme.colorScheme.error)
+                            Button(enabled = ready && ui.connected, onClick = { StudioModel.job("recover_site", title = "Восстановление незавершённой выкладки") }) { Text("Восстановить или завершить выпуск") }
+                        }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { markedImport.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать выпуск с меткой") }
                         OutlinedButton(enabled = !ui.busy, onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать пакет") }
                     }
                     item {
@@ -158,11 +169,19 @@ private fun StudioScreen() {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(item.text("id"), style = MaterialTheme.typography.titleMedium)
                                 for (v in item.optJSONArray("variants")?.objects().orEmpty()) {
-                                    TextButton(onClick = { selected = v }) { Text(v.text("id") + " · " + v.text("title")) }
+                                    TextButton(enabled = ready, onClick = { StudioModel.job("post_detail", JSONObject().put("item", item.text("id")).put("variant", v.text("id")), "Просмотр публикации") }) { Text(v.text("id") + " · " + v.text("title")) }
                                     Text("Одобрение: " + when (v.text("approval")) { "valid" -> "версия подтверждена"; "invalid" -> "материал изменён"; else -> "ожидается" }, style = MaterialTheme.typography.bodySmall)
                                 }
                                 OutlinedButton(enabled = ready, onClick = { StudioModel.job("check", JSONObject().put("item", item.text("id")), "Проверка материала") }) { Text("Проверить факты") }
                             }
+                        }
+                    }
+                    item { Text("Журнал публикаций", style = MaterialTheme.typography.titleLarge) }
+                    items(ui.publications.objects()) { publication ->
+                        Text(publication.text("item") + " / " + publication.text("variant") + " · " + publication.text("state"))
+                        if (publication.text("state") in setOf("PUBLISHING", "UNKNOWN")) TextButton(onClick = { reconcile = publication; reconcileUrl = "" }) { Text("Сверить неопределённый результат") }
+                        publication.text("remote_url").takeIf { it.startsWith("https://") }?.let { url ->
+                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }) { Text("Открыть публикацию") }
                         }
                     }
                     items(ui.findings.optJSONArray("findings")?.objects().orEmpty()) { finding ->
@@ -172,6 +191,7 @@ private fun StudioScreen() {
                 2 -> FactsScreen(ui)
                 else -> Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Подключения", style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { help = true }) { Text("Формат профиля и порядок выпуска") }
                     Text(if (ui.connected) "Служба авторизована. Остановка сбросит доступ." else "Для подключения нужен PIN телефона. Профили не входят в рабочую папку и экспорт.")
                     OutlinedButton(enabled = !ui.busy, onClick = { accessImport.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Импортировать подключения") }
                     if (!ui.connected) Button(enabled = !ui.busy, onClick = { authorize() }) { Text("Разблокировать подключения") }
@@ -198,6 +218,46 @@ private fun StudioScreen() {
             }
         }
     }
+    if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Подключение и выпуск") }, confirmButton = { TextButton(onClick = { help = false }) { Text("Понятно") } },
+        text = { SelectionContainer { Text("""Импортируйте JSON smi-access/v1. Все разделы необязательны; заполните нужные:
+{"schema":"smi-access/v1","github":{"repository":"dpsmpx/SocialMediaImage","token":""},"ssh":{"host":"","port":22,"user":"","root":"/home/account/site/public_html","private_key":"","passphrase":"","known_hosts":""},"mark_key":"","credentials":{"CS_PROD_TELEGRAM_BOT_TOKEN":""},"destinations":{"tg-devlog":{"status":"active","account":{"id":""},"target":{"id":""}}}}
+
+Ключ SSH и known_hosts импортируйте из своих файлов Termux; приложение не принимает неизвестный ключ сервера автоматически. mark_key — 64 hex-знака существующего ключа метки. Профиль шифруется Keystore, требует PIN и не выдаётся файловым менеджерам.
+
+Выпуск: соберите production → экспортируйте пакет метки → распакуйте в домашней папке Termux → python run-termux.py → импортируйте marked ZIP → откройте в браузере → сравните с хостингом → подтвердите точный выпуск.
+
+Глубокий анализ Git: «Факты → Полная история через Termux», затем python collect-termux.py. Импортируйте updated-sources.zip обратно и проверьте факты.
+
+GitHub получает черновики в отдельном PR. Для соцсетей канон должен быть сохранён в Git; получите актуальную основную ветку после слияния. VK/YouTube/Discord/GitHub/TikTok используют существующий ручной путь с пакетом и записью ссылки.""", Modifier.verticalScroll(rememberScrollState())) } })
+    ui.post?.let { PostDialog(it, ui) }
+    reconcile?.let { record ->
+        AlertDialog(onDismissRequest = { reconcile = null }, title = { Text("Проверьте публикацию на площадке") },
+            text = { Column {
+                Text("${record.text("item")} / ${record.text("variant")}. Повторная отправка заблокирована до сверки.")
+                OutlinedTextField(value = reconcileUrl, onValueChange = { reconcileUrl = it }, label = { Text("Ссылка на найденную публикацию") })
+            } }, confirmButton = { TextButton(enabled = !ui.busy && reconcileUrl.isNotBlank(), onClick = {
+                StudioModel.job("reconcile_post", JSONObject().put("publication", record.text("id")).put("exists", true).put("url", reconcileUrl), "Сверка результата")
+                reconcile = null
+            }) { Text("Найдена по этой ссылке") } }, dismissButton = { TextButton(enabled = !ui.busy, onClick = {
+                StudioModel.job("reconcile_post", JSONObject().put("publication", record.text("id")).put("exists", false), "Подтверждение отсутствия публикации")
+                reconcile = null
+            }) { Text("Проверено: публикации нет") } })
+    }
+    ui.releasePlan?.let { plan ->
+        val candidate = plan.getJSONObject("candidate")
+        val changes = plan.getJSONObject("changes")
+        AlertDialog(onDismissRequest = { StudioModel.update { it.copy(releasePlan = null) } }, title = { Text("Подтвердить выкладку сайта?") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(plan.text("target"))
+                Text("Добавить: ${changes.optInt("added")}; изменить: ${changes.optInt("changed")}; убрать: ${changes.optInt("removed")}")
+                Text("Страниц: ${candidate.optInt("pages")}. Версия: ${candidate.text("id")}")
+                Text("Файлы сначала загружаются отдельно и сверяются. Прежняя копия хранится до подтверждения результата. .well-known сохраняется.")
+                for (change in changes.optJSONArray("paths")?.objects().orEmpty().take(100)) Text(change.text("kind") + " · " + change.text("path"), style = MaterialTheme.typography.bodySmall)
+                Text("Отпечаток: ${candidate.text("approval")}", style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { TextButton(enabled = !ui.busy, onClick = { StudioModel.job("publish_site", JSONObject().put("approval", candidate.text("approval")), "Выкладка и полная сверка сайта") }) { Text("Выложить эту версию") } },
+            dismissButton = { TextButton(onClick = { StudioModel.update { it.copy(releasePlan = null) } }) { Text("Отмена") } })
+    }
     selected?.let { v ->
         AlertDialog(onDismissRequest = { selected = null }, confirmButton = { TextButton(onClick = { selected = null }) { Text("Закрыть") } },
             title = { Text(v.text("title", v.text("id"))) },
@@ -216,6 +276,14 @@ private fun ReleaseCard(release: JSONObject, enabled: Boolean) {
             val errors = release.optJSONArray("errors")?.length() ?: 0
             val checks = release.optJSONObject("validation")?.optInt("errors") ?: 0
             if (errors + checks > 0) Text("Замечаний, препятствующих выпуску: ${errors + checks}", color = MaterialTheme.colorScheme.error)
+            if (release.text("mode") == "production") {
+                if (!release.optBoolean("marked")) OutlinedButton(enabled = enabled, onClick = {
+                    StudioModel.job("export", JSONObject().put("id", id).put("termux", true), "Пакет метки для Termux")
+                }) { Text("Подготовить метку в Termux") }
+                else Button(enabled = enabled && StudioModel.ui.connected && !StudioModel.ui.status.optBoolean("needs_recovery"), onClick = {
+                    StudioModel.job("release_plan", JSONObject().put("id", id), "Сравнение выпуска с хостингом")
+                }) { Text("Сравнить и выложить") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(enabled = enabled, onClick = { StudioModel.job("preview", JSONObject().put("id", id), "Открытие локального сайта") }) { Text("В браузере") }
                 OutlinedButton(enabled = enabled, onClick = { StudioModel.job("export", JSONObject().put("id", id), "Подготовка полного пакета") }) { Text("Скачать всё") }
@@ -231,6 +299,7 @@ private fun FactsScreen(ui: StudioUi) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("Проверяемые факты", style = MaterialTheme.typography.headlineSmall)
+            OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("analysis_bundle", title = "Пакет полного анализа для Termux") }) { Text("Полная история через Termux") }
             OutlinedButton(enabled = ui.connected && !ui.busy, onClick = { StudioModel.job("collect_sources", title = "Сбор актуальных сведений репозиториев") }) { Text("Обновить источники GitHub") }
             Text("Сведения API отделены от утверждённых фактов; полная история и измерения собираются существующим конвейером в Termux.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Поиск по фактам и источникам") }, modifier = Modifier.fillMaxWidth())
