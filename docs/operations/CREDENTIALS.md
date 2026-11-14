@@ -52,7 +52,7 @@ CS_PROD_YOUTUBE_OAUTH: {rotated: 2026-10-05, expires: 2026-10-12}
    логин@сервер`, затем на сервере `rsync --version`. rsync на сервере
    Beget есть: `site deploy --dry-run` у автора прошёл (05.10.2026);
    пропадёт — сообщить сессии: нужен другой способ выгрузки и новое
-   решение по Д35 (у `kind: command` нет проверок адреса и источника).
+   решение по Д35. `kind: command` удалён по Д54: команда из репозитория не выполняется.
    Источник — база знаний Beget, «Как подключиться к серверу по
    SSH» и «Что такое SSH» (04.10.2026). В мобильной версии панели —
    значок ⓘ справа от имени на главной: «Тариф», «Сервер» и
@@ -125,7 +125,8 @@ CS_PROD_YOUTUBE_OAUTH: {rotated: 2026-10-05, expires: 2026-10-12}
 2. Репозиторий — в домашний каталог Termux, не в `/sdcard` (там нет
    прав на исполнение): `gh auth login` (GitHub.com, HTTPS, вход через
    браузер; код вида `XXXX-XXXX` печатает Termux), `gh repo clone
-   dpsmpx/SocialMediaImage ~/SocialMediaImage`. В Termux нет хранилища
+   dpsmpx/DPmetaApp ~/DPmetaApp` — система лежит в
+   `~/DPmetaApp/socialmediaimage` (Д45), команды ниже — из этого каталога. В Termux нет хранилища
    ключей: токен `gh` лежит открытым текстом в `~/.config/gh/hosts.yml`
    (`gh` так и предупреждает); потерян телефон — отозвать на GitHub,
    Settings → Applications.
@@ -199,7 +200,11 @@ CS_PROD_YOUTUBE_OAUTH: {rotated: 2026-10-05, expires: 2026-10-12}
    Затем проверки: `tools/check.sh --quick`, `python3 -m tools.cs health`,
    `python3 -m tools.cs site deploy --dry-run` — ничего не выкладывает,
    последняя строка «изменений: N».
-8. Выгрузка (разрешена, Д34): `git pull` в `~/SocialMediaImage`, снова
+8. Выгрузка (разрешена, Д34; только проверенный сайт, Д47): `git pull` в
+   `~/DPmetaApp/socialmediaimage`; в `main` должна быть запись проверки
+   `data/website/site-check.json` — её пишет сессия полным
+   `tools/check.sh --release` и коммитит; после неё система не менялась
+   (одобрение автора — тоже правка: после него нужна новая проверка). Снова
    `python3 -m tools.cs site deploy --dry-run` — сверить, что удаляется,
    затем `python3 -m tools.cs site deploy` — или ярлыком ниже. В конце —
    проверка `/`, `/en/`, `/projects/` по `https://dpsmpx.com`: `✓` —
@@ -219,7 +224,7 @@ CS_PROD_YOUTUBE_OAUTH: {rotated: 2026-10-05, expires: 2026-10-12}
 главном экране. Установка — из каталога репозитория:
 ```bash
 mkdir -p ~/.shortcuts && chmod 700 ~/.shortcuts
-install -m 700 ~/SocialMediaImage/tools/termux/dpsmpx-site-deploy.sh ~/.shortcuts/
+install -m 700 ~/DPmetaApp/socialmediaimage/tools/termux/dpsmpx-site-deploy.sh ~/.shortcuts/
 ```
 Каталог — `~/.shortcuts/`, а не `~/.shortcuts/tasks/`: оттуда ярлык идёт
 без терминала, и подтверждение не спросить. Ярлык — копия: после
@@ -230,7 +235,11 @@ install -m 700 ~/SocialMediaImage/tools/termux/dpsmpx-site-deploy.sh ~/.shortcut
 
 Что делает нажатие:
 1. Отказывает, если нет `~/.config/dpsmpx/deploy.env`, ветка не `main` или
-   есть незакоммиченное; затем `git pull --ff-only`.
+   есть незакоммиченное; затем `git pull --ff-only`. После него — сайт
+   проверен (Д47): нет `data/website/site-check.json` или после
+   проверенного коммита система менялась (кроме
+   `data/provenance/site-releases/` и самой записи) — отказ «нужна новая
+   проверка»; иначе — строка «Сайт проверен: <коммит>, <время>».
 2. `python3 -m tools.cs site deploy --dry-run` (Python из `pkg`, шаг 3).
    Ошибка — выгрузки нет. «изменений: 0» — «выгружать нечего», конец.
    Есть строки `*deleting` — предупреждает: удаляться должно только
@@ -247,7 +256,7 @@ install -m 700 ~/SocialMediaImage/tools/termux/dpsmpx-site-deploy.sh ~/.shortcut
 с которой сравнивается сервер. Ошибку `ssh` с именем сервера в чат —
 только заменив имя на `СЕРВЕР`.
 ```bash
-cd ~/SocialMediaImage
+cd ~/DPmetaApp/socialmediaimage
 [ -f ~/.config/dpsmpx/deploy.env ] && . ~/.config/dpsmpx/deploy.env
 T="${CS_PROD_SITE_DEPLOY_TARGET:-}"; H="${T%%:*}"; P="${T#*:}"
 [ -n "$T" ] && echo "адрес задан" || echo "адрес не задан — шаг 6"
@@ -303,6 +312,26 @@ ssh -G "$H" | grep -i '^identityfile'
 адрес — подождать перед новой попыткой (как именно у Beget —
 UNKNOWN).
 
+### Сайт: команда выгрузки (Д55)
+
+Вместо rsync выгрузку может делать своя программа автора — только если
+автор так настроил: в `data/website/site.yaml` у окружения `deploy:
+{kind: command, command_ref: CS_PROD_SITE_DEPLOY_COMMAND}` — имя
+переменной, сама команда — только у автора, как адрес выгрузки:
+
+```sh
+export CS_PROD_SITE_DEPLOY_COMMAND='["/home/автор/bin/выгрузка-сайта", "--аргумент"]'
+```
+
+- Значение — массив JSON строк; первая — абсолютный путь программы (не
+  из `PATH`). Иное — отказ до запуска.
+- Команда исполняется без оболочки, из корня системы; в выводе вместо
+  неё — `<команда выгрузки автора>`. Список `command` в самом
+  `site.yaml` не исполняется никогда.
+- Правила выпуска те же, что у rsync: `live` (Д34), только автор или
+  локальная сессия (Д36), метка сборки (Д41). Пока действует Д52 (сайт на
+  паузе), переменная не нужна и сессия её не читает.
+
 ### VK, YouTube, Discord, GitHub, TikTok
 Сейчас — ручной путь (`docs/platforms/PUBLISHING_CAPABILITY_MATRIX.md`).
 Подключение — в своих фазах `ROADMAP/ROADMAP.md` (П5–П8): VK — ключ
@@ -336,3 +365,7 @@ production или входить заново раз в неделю); Discord �
 - журнал и логи пишутся без токенов (`core/obs.py` вычищает их тем же
   сканером);
 - адрес запроса Telegram (с токеном) не попадает в ошибки и логи.
+
+Секреты представлены отдельным типом Secret: str/repr маскируют
+значение, reveal вызывается только на границе транспорта.
+Не включать reveal в журнал.

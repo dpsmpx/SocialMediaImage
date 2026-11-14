@@ -20,6 +20,8 @@ from .repo import Repo
 
 PARTS = {
     "content": ["content/"],
+    # Д53: самостоятельный компонент тоже должен восстанавливаться из bundle.
+    "profile": ["dpprofile/"],
     "media": ["assets/"],
     "provenance": ["data/provenance/", "docs/PROVENANCE.md"],
     "publications": ["data/publications/"],

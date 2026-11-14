@@ -1,11 +1,5 @@
 # SocialMediaImage — контентная платформа dpsmpx
 
-> **Репозиторий заморожен — его нужно архивировать.** С 25 октября 2026
-> SocialMediaImage — подсистема DPmetaApp: каталог `socialmediaimage/`
-> репозитория [`dpsmpx/DPmetaApp`](https://github.com/dpsmpx/DPmetaApp), с
-> историей (`DPmetaApp:D-43`, там же — Д45). Работа здесь не ведётся: задачи,
-> коммиты и PR — только в DPmetaApp. Архивирует автор: Settings → Archive.
-
 Система исследования, создания, проверки, публикации и хранения
 контента автора **dpsmpx**: свой сайт `dpsmpx.com` как
 центральная точка и архив, и адаптированные версии для Telegram, VK,
@@ -115,3 +109,11 @@ Node.js и Playwright с Chromium (`docs/ARCHITECTURE.md`, «Окружение�
 Репозиторий закрытый (Д2). Шрифты IBM Plex — SIL OFL 1.1
 (`assets/brand/fonts/OFL-IBM-Plex.txt`). Происхождение всех
 материалов — `docs/PROVENANCE.md`.
+
+## Самостоятельная контентная студия — 11 ноября 2026
+
+Д53: актуальная работа возвращается из DPmetaApp отдельной веткой;
+DPprofile — компонент. Будущие мобильное приложение, Beget через
+универсальные профили и явный импорт ключей — требования, сейчас не
+реализуются. Сайт и выгрузка остаются на паузе. Сохранность переноса —
+[docs/direction/EXTRACTION.md](docs/direction/EXTRACTION.md).
