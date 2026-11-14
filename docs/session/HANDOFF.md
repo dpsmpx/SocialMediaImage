@@ -1,5 +1,23 @@
 # Передача между сессиями
 
+**14.11.2026 — Android 0.1.0-dev.1 собран, PR #34.**
+Исполняемый код и пакет APK — a03a3356f065105db570465fddcf4c1794e123f1.
+Standard affected и переносимый full-fast: 282 всего, 279 PASS + 3
+штатных Chromium skips; Android assemble/unit/Lint PASS, 3/3 без skip,
+включая настоящий loopback SSH/Ed25519 и откат отказавшей записи.
+APK v2/ZIP, актуальные app.imy/runtime/seed проверены; SHA256 50fa49a7…6333ad1,
+92 915 541 байт. Сборка/build.json/SHA256SUMS опубликованы в отдельный apk_debug
+SocialMediaImage: f3ec4d5175ad6037f515e5956f621aa21820a6e3. Remote ref
+сверен; blob APK a7fdf7e508c774d4832e0531e482e788d805ec63. Источник/проверки — docs/mobile/RELEASE_0.1.0-dev.1.md.
+Финальный коммит после APK содержит только эту запись/отчёт. PR готов
+к просмотру, main не менялся. Реальной выгрузки/постов нет. Приёмка
+с доступами автора после восстановления хостинга — TODO, инструкция
+подключения — docs/mobile/CONNECTIONS.md. ИИ/редактор/расписание отложены.
+Логи среды: smi-release-final-full.log, smi-android-final.log; APK/XML/
+Lint/build.json сохранены /workspace/studio-env/smi-release-a03a3356.
+Перед окончанием восстановить обычные Gradle-каталоги вместо RAM-ссылок
+и убрать только SMI ANDROID LIMITS из глобальных gradle.properties.
+
 **14.11.2026 — финальная проверка реализации Android, PR #34.**
 Полный `--fast` на переносимом профиле jsonschema 4.17.3: 282 теста,
 279 PASS + 3 штатных пропуска Chromium, все проверки PASS. Ранее тот
