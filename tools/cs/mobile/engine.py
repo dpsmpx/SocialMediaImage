@@ -273,12 +273,11 @@ class Studio:
                 continue
             for message in schema_errors(item.data, "content_item"):
                 out.append({"level": "error", "message": item.id + ": " + message})
-            if item.schema_version < 2:
-                continue
-            for cv in item.versions():
-                out.extend({"level": f.level, "message": f.msg} for f in validate_canon(item, cv))
-            for variant in item.variants().values():
-                out.extend({"level": f.level, "message": f.msg} for f in validate_variant(variant))
+        # Та же проверка истории/хэшей канона, что у CLI; отдельная слабая проверка не нужна.
+        from ..platform_checks import canonical_check
+        canonical = canonical_check(repo, item_id=item_id)
+        out.extend({"level": "error", "message": message} for message in canonical.errors)
+        out.extend({"level": "warn", "message": message} for message in canonical.warnings)
         for fact in repo.facts().values():
             if fact.get("class") == "FACT" and not fact.get("evidence"):
                 out.append({"level": "error", "message": fact["id"] + ": факт без источника"})

@@ -9,12 +9,12 @@ import uuid
 import zipfile
 
 from ..core import textdoc
-from ..core.content import approval_state, find, seal_variant, stale_reasons, variant_sha
+from ..core.content import approval_state, find, seal_canon, seal_variant, save_item, stale_reasons, variant_sha
 from ..core.credentials import EnvCredentialStore
 from ..core.engine import Publisher, Target
 from ..core.ledger import Ledger
 from ..core.repo import Repo
-from ..core.validator import validate_variant
+from ..core.validator import validate_canon, validate_variant
 from ..adapters import adapter_class
 from .engine import check_secret_bytes, now, fingerprint
 from .github import blob_sha
@@ -77,16 +77,36 @@ def action(studio, command, data, access=None, lifetime=None):
     adapter = adapter_class(variant.platform)(dest, repo)
     payload = adapter.render(variant)
     findings = validate_variant(variant, adapter)
+    from ..platform_checks import canonical_check, canonical_history_findings
+    history = canonical_check(repo, item_id=item.id)
+    history_findings = canonical_history_findings(item)
+    findings += history_findings
     if command == 'post_detail':
         return {'item': item.id, 'variant': variant.id, 'sha': sha, 'text': payload.text, 'title': payload.title,
                 'platform': variant.platform, 'destination': dest['id'], 'target': dest.get('target'),
                 'account': dest.get('account'), 'destination_sha': fingerprint(dest), 'automated': getattr(adapter, 'automated', True),
                 'approval': approval_state(variant), 'status': variant.m('status'),
                 'media': [{'name': m.path.name, 'bytes': m.size, 'sha256': m.sha256} for m in payload.media],
-                'errors': [f.msg for f in findings if f.level == 'error'], 'stale': stale_reasons(variant)}
+                'errors': list(dict.fromkeys([f.msg for f in findings if f.level == 'error'] + history.errors)), 'stale': stale_reasons(variant)}
     if data.get('sha') != sha:
         raise ValueError('Материал изменился после просмотра; откройте актуальную версию')
+    if command == 'prepare_variant':
+        canonical = item.canon(variant.m('source_version'))
+        if canonical is not None and not canonical.sealed:
+            errors = [f.msg for f in validate_canon(item, canonical) if f.level == 'error']
+            errors.extend(f.msg for f in history_findings)
+            from ..schema import errors as schema_errors
+            errors.extend(schema_errors(item.data, 'content_item'))
+            if errors:
+                raise ValueError('Канон не прошёл проверку: ' + '; '.join(errors[:3]))
+            canonical.doc.meta['trust'] = 'validated'
+            textdoc.save(canonical.doc, canonical.path)
+            seal_canon(item, canonical)
+            save_item(item)
+            findings = validate_variant(variant, adapter)
     errors = [f.msg for f in findings if f.level == 'error']
+    if command != 'prepare_variant':
+        errors += history.errors
     if errors:
         raise ValueError('Материал не прошёл проверку: ' + '; '.join(errors[:3]))
     if command == 'prepare_variant':
@@ -100,6 +120,8 @@ def action(studio, command, data, access=None, lifetime=None):
             textdoc.save(variant.doc, variant.path)
         return {'prepared': True}
     if command == 'approve_variant':
+        if history.errors:
+            raise ValueError('История материала не прошла проверку: ' + '; '.join(history.errors[:2]))
         if stale_reasons(variant) or variant.m('status') != 'ready':
             raise ValueError('Сначала проверьте и зафиксируйте вариант; устаревшее не одобряется')
         variant.doc.meta['approval'] = {'by': 'author', 'date': now()[:10], 'sha256': sha}
