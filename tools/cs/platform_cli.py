@@ -594,8 +594,8 @@ def cmd_affected(a) -> int:
     out = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=repo.root, capture_output=True, text=True).stdout
     out += subprocess.run(["git", "status", "--porcelain"], cwd=repo.root, capture_output=True, text=True).stdout
     files = {l[3:] if l[:2].strip() and len(l) > 3 and l[2] == " " else l.strip() for l in out.splitlines() if l.strip()}
-    # Система — каталог внутри DPmetaApp (Д45): git отдаёт пути от вершины репозитория;
-    # затронутое — только своё, путь — от каталога системы.
+    # Система может лежать каталогом в другом репозитории (так было в DPmetaApp, Д45):
+    # git отдаёт пути от вершины; затронутое — только своё, путь — от каталога системы.
     prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=repo.root, capture_output=True, text=True).stdout.strip()
     files = sorted(f[len(prefix):] for f in files if f.startswith(prefix))
     checks, tests = affected_checks(files)
