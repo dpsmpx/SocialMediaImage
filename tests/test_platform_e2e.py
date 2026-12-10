@@ -115,7 +115,8 @@ class Site(unittest.TestCase):
         build(repo, "staging", out)
         html = (out / "projects/galdhold/index.html").read_text(encoding="utf-8")
         facts = repo.facts()
-        self.assertIn(facts["GH-LOC"]["allowed_wording"]["ru"][0], html)
+        self.assertIn(facts["GH-PUBLIC-STAGE"]["allowed_wording"]["ru"][0], html)
+        self.assertIn(facts["GH-COMBAT"]["allowed_wording"]["ru"][0], html)
         self.assertIn(facts["GH-TECH"]["allowed_wording"]["en"][0],
                       (out / "en/projects/galdhold/index.html").read_text(encoding="utf-8"))
 

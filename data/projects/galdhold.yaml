@@ -13,7 +13,7 @@ status: GH-PUBLIC-STAGE
 description: [GH-STAGES]
 features: [GH-COMBAT, GH-ENGINE, GH-ASSETS]
 facts:
-  - {label: technology, facts: [GH-TECH, GH-ENGINE, GH-ASSETS]}
+  - {label: technology, facts: [GH-TECH]}
   - {label: platforms, facts: [GH-ANDROID, GH-RELEASE-PLAN]}
   - {label: code, facts: [GH-PRIVATE]}
 links:

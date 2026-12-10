@@ -35,6 +35,9 @@ class SiteActivity(unittest.TestCase):
         report = build(Repo(), 'production', public)
         if report.errors:
             raise AssertionError(report.errors)
+        contact_html = (public / 'contact/index.html').read_text(encoding='utf-8')
+        assert 'src="/_site/activity.js"' in contact_html and 'data-contact-form' in contact_html
+        assert "script-src 'self'" in (public / '.htaccess').read_text(encoding='utf-8')
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]

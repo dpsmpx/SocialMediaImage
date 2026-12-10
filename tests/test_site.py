@@ -442,7 +442,7 @@ class Ecosystem(unittest.TestCase):
         h = (self.out / "_headers").read_text(encoding="utf-8")
         self.assertIn("script-src 'none'", h)
         self.assertNotIn("script-src 'self'", h)
-        sb, rep, out = self.build(self.repo("beget"), "production")
+        sb, rep, out = self.build(self.repo("beget", mutate=lambda cfg, _: cfg.pop("activity", None)), "production")
         self.assertEqual(rep.errors, [])
         self.assertIn("script-src 'none'", (out / ".htaccess").read_text(encoding="utf-8"))
         self.assertFalse((out / "ecosystem/.htaccess").exists())
@@ -466,7 +466,7 @@ class Ecosystem(unittest.TestCase):
     def test_roles_and_stages_only_from_facts(self):
         page = (self.out / "ecosystem/index.html").read_text(encoding="utf-8")
         self.assertIn(html.escape(self.sb.fact("GH-GENRE", "ru")), page)
-        self.assertIn(html.escape(self.sb.fact("GH-STAGES", "ru")), page)
+        self.assertIn(html.escape(self.sb.fact("GH-PUBLIC-STAGE", "ru")), page)
 
         def drop(cfg, repo):
             del cfg["ecosystem"]["roles"]["market"]
