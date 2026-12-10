@@ -55,7 +55,7 @@ class InjectTest(unittest.TestCase):
         self.assertIn("GH-LOC", r.deps["facts"])
 
     def test_errors(self):
-        r = resolve("{{fact:NO-SUCH}} {{fact:GH-SPEEDUP}} {{link:L-GH-DPLANG}} {{release:galdhold.latest.version}} {{oops}}",
+        r = resolve("{{fact:NO-SUCH}} {{fact:GH-SPEEDUP}} {{link:L-GH-GALDHOLD-OLD}} {{release:galdhold.latest.version}} {{oops}}",
                     "ru", self.repo)
         msgs = " ".join(r.errors)
         self.assertIn("NO-SUCH", msgs)
