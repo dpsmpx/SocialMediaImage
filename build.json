@@ -1,14 +1,14 @@
 {
   "schema": "android-build/v1",
   "application_id": "com.dpsmpx.socialmediaimage",
-  "version": "0.1.0-dev.3",
-  "version_code": 3,
+  "version": "0.1.0-dev.4",
+  "version_code": 4,
   "source_repository": "dpsmpx/SocialMediaImage",
-  "source_commit": "18ed4f6209194eb371271619aa3f797efdb8fc25",
-  "source_pr": 36,
-  "file": "SocialMediaImage-0.1.0-dev.3.apk",
-  "sha256": "ea7a20c2a82c06fd58f17c68862796f45141a58935da9bbab44699e57652cfdf",
-  "bytes": 93086741,
+  "source_commit": "74da70ad07ffce17a96b5c66e9baef5c6fd81788",
+  "source_pr": 37,
+  "file": "SocialMediaImage-0.1.0-dev.4.apk",
+  "sha256": "9322cb60c2faeb8127f275069521f6423cd5e01f8e35d74360d9501882a21e65",
+  "bytes": 93183446,
   "min_sdk": 30,
   "target_sdk": 36,
   "abis": [
@@ -18,15 +18,6 @@
   "signing": "debug-v2",
   "certificate_sha256": "40a5e80cff413b2a7f154c7985a790946b1bebfb7f8250293a4d7794d99a7740",
   "checks": {
-    "repository_full": {
-      "tests": 288,
-      "passed": 288,
-      "site_screenshots": 128
-    },
-    "editor_python": {
-      "passed": 4
-    },
-    "editor_chromium_mobile": "PASS",
     "android_unit": {
       "passed": 3,
       "skipped": 0,
@@ -34,8 +25,19 @@
     },
     "lint": "PASS",
     "apk_signature": "PASS",
-    "zip_and_embedded_editor": "PASS"
+    "zip_and_site_sources": "PASS",
+    "site_php": {
+      "passed": 2
+    },
+    "site_production_chromium": {
+      "page_loads": 24,
+      "widths": [
+        320,
+        390,
+        1280
+      ]
+    }
   },
-  "device_acceptance": "pending: Redmi, editor and Beget",
+  "device_acceptance": "pending: Redmi, Beget, Telegram",
   "production_published": false
 }
