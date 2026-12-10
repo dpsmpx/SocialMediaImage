@@ -1,0 +1,341 @@
+package com.dpsmpx.socialmediaimage
+
+import android.app.KeyguardManager
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.DocumentsContract
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { StudioScreen() }
+            }
+        }
+    }
+}
+
+internal fun JSONObject.text(key: String, fallback: String = ""): String = if (isNull(key)) fallback else optString(key, fallback)
+internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StudioScreen() {
+    val context = LocalContext.current
+    val ui = StudioModel.ui
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<JSONObject?>(null) }
+    var reconcile by remember { mutableStateOf<JSONObject?>(null) }
+    var reconcileUrl by remember { mutableStateOf("") }
+    var help by remember { mutableStateOf(false) }
+    var exportFile by remember { mutableStateOf<File?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val file = exportFile
+        if (uri != null && file != null) StudioModel.job("save_export", JSONObject().put("name", file.name).put("uri", uri.toString()), "Сохранение пакета")
+        exportFile = null
+    }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) StudioModel.job("import", JSONObject().put("uri", uri.toString()), "Импорт проекта")
+    }
+    var pendingAccess by remember { mutableStateOf<String?>(null) }
+    val authenticate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = pendingAccess
+            pendingAccess = null
+            if (uri == null) StudioModel.job("unlock", title = "Разблокировка подключений")
+            else StudioModel.job("import_access", JSONObject().put("uri", uri), "Импорт подключений")
+        } else pendingAccess = null
+    }
+    @Suppress("DEPRECATION") // Системный PIN/биометрия для временного доступа ключа Keystore, API 30+.
+    fun authorize(uri: String? = null) {
+        pendingAccess = uri
+        val manager = context.getSystemService(KeyguardManager::class.java)
+        val intent = manager.createConfirmDeviceCredentialIntent("Подключения SocialMediaImage", "Доступ сохранится в памяти службы до её остановки")
+        if (intent == null) StudioModel.update { it.copy(error = "Установите PIN или пароль блокировки телефона") }
+        else authenticate.launch(intent)
+    }
+    val accessImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) authorize(uri.toString())
+    }
+    val markedImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) StudioModel.job("import_marked", JSONObject().put("uri", uri.toString()), "Проверка пакета с меткой")
+    }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (!StudioModel.ui.busy && StudioModel.ui.status.length() == 0) StudioModel.job("initialize", title = "Открытие проекта")
+        if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    LaunchedEffect(ui.export) {
+        ui.export?.let { file ->
+            exportFile = file
+            StudioModel.clearExport()
+            save.launch(file.name)
+        }
+    }
+    LaunchedEffect(ui.preview) {
+        ui.preview?.let { url ->
+            StudioModel.consumePreview()
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+            catch (_: ActivityNotFoundException) { StudioModel.update { it.copy(error = "Установите браузер для полного предпросмотра") } }
+        }
+    }
+    val ready = ui.status.optBoolean("ready") && !ui.busy
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("SocialMediaImage") }) },
+        bottomBar = {
+            NavigationBar {
+                listOf("Сайт", "Материалы", "Факты", "Настройки").forEachIndexed { index, title ->
+                    NavigationBarItem(selected = index == tab, onClick = { tab = index }, icon = { Text(listOf("⌂", "☷", "✓", "⚙")[index]) }, label = { Text(title) })
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (ui.busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(ui.action, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            }
+            ui.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+            ui.message?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall) }
+            when (tab) {
+                0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Text("Локальный сайт", style = MaterialTheme.typography.headlineSmall)
+                        Text("Предпросмотр всех страниц, сборки и полный пакет для внешней обработки.")
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("download_site", title = "Скачивание и сверка полного сайта") }) { Text("Скачать сайт с хостинга") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }
+                            OutlinedButton(enabled = ready, onClick = { StudioModel.job("build", JSONObject().put("mode", "production"), "Подготовка выпуска") }) { Text("Выпуск") }
+                        }
+                        if (ui.status.optBoolean("needs_recovery")) {
+                            Text("Есть незавершённая выкладка. Подключите прежний SSH-профиль и восстановите её.", color = MaterialTheme.colorScheme.error)
+                            Button(enabled = ready && ui.connected, onClick = { StudioModel.job("recover_site", title = "Восстановление незавершённой выкладки") }) { Text("Восстановить или завершить выпуск") }
+                        }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { markedImport.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать выпуск с меткой") }
+                        OutlinedButton(enabled = !ui.busy, onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать пакет") }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Последний опубликованный", style = MaterialTheme.typography.titleMedium)
+                                val last = ui.status.text("last_release")
+                                Text(if (last.isEmpty()) "На устройстве ещё нет подтверждённого выпуска" else ui.status.text("last_published_at", "Дата выпуска неизвестна"))
+                                if (last.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(enabled = ready, onClick = { StudioModel.job("preview", JSONObject().put("id", last), "Открытие выпуска") }) { Text("В браузере") }
+                                    OutlinedButton(enabled = ready, onClick = { StudioModel.job("export", title = "Экспорт опубликованного сайта") }) { Text("Скачать всё") }
+                                }
+                            }
+                        }
+                    }
+                    items(ui.status.optJSONArray("releases")?.objects().orEmpty()) { release ->
+                        ReleaseCard(release, ready)
+                    }
+                }
+                1 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Text("Материалы", style = MaterialTheme.typography.headlineSmall)
+                        Text("Просматривайте и проверяйте материалы. Изменения можно импортировать пакетом или внести через файловый менеджер.")
+                        Button(enabled = ready, onClick = { StudioModel.job("check", title = "Проверка материалов и фактов") }) { Text("Проверить всё") }
+                    }
+                    items(ui.materials.objects()) { item ->
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(item.text("id"), style = MaterialTheme.typography.titleMedium)
+                                for (v in item.optJSONArray("variants")?.objects().orEmpty()) {
+                                    TextButton(enabled = ready, onClick = { StudioModel.job("post_detail", JSONObject().put("item", item.text("id")).put("variant", v.text("id")), "Просмотр публикации") }) { Text(v.text("id") + " · " + v.text("title")) }
+                                    Text("Одобрение: " + when (v.text("approval")) { "valid" -> "версия подтверждена"; "invalid" -> "материал изменён"; else -> "ожидается" }, style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(enabled = ready, onClick = { StudioModel.job("check", JSONObject().put("item", item.text("id")), "Проверка материала") }) { Text("Проверить факты") }
+                            }
+                        }
+                    }
+                    item { Text("Журнал публикаций", style = MaterialTheme.typography.titleLarge) }
+                    items(ui.publications.objects()) { publication ->
+                        Text(publication.text("item") + " / " + publication.text("variant") + " · " + publication.text("state"))
+                        if (publication.text("state") in setOf("PUBLISHING", "UNKNOWN")) TextButton(onClick = { reconcile = publication; reconcileUrl = "" }) { Text("Сверить неопределённый результат") }
+                        publication.text("remote_url").takeIf { it.startsWith("https://") }?.let { url ->
+                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }) { Text("Открыть публикацию") }
+                        }
+                    }
+                    items(ui.findings.optJSONArray("findings")?.objects().orEmpty()) { finding ->
+                        Text(finding.text("message"), color = if (finding.text("level") == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                2 -> FactsScreen(ui)
+                else -> Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Подключения", style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { help = true }) { Text("Формат профиля и порядок выпуска") }
+                    Text(if (ui.connected) "Служба авторизована. Остановка сбросит доступ." else "Для подключения нужен PIN телефона. Профили не входят в рабочую папку и экспорт.")
+                    OutlinedButton(enabled = !ui.busy, onClick = { accessImport.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Импортировать подключения") }
+                    if (!ui.connected) Button(enabled = !ui.busy, onClick = { authorize() }) { Text("Разблокировать подключения") }
+                    OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("forget_access", title = "Удаление доступов") }) { Text("Удалить сохранённые доступы") }
+                    Text("GitHub", style = MaterialTheme.typography.titleLarge)
+                    Text("Получение сохраняет конфликтующие копии. Отправка создаёт черновой PR; после просмотра подтвердите слияние на GitHub.")
+                    OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_preview", title = "Сравнение локальной копии и GitHub") }) { Text("Сравнить с GitHub") }
+                    val syncId = ui.sync.text("id")
+                    if (syncId.isNotEmpty()) {
+                        Text("Коммит ${ui.sync.text("head").take(12)} · конфликтов: ${ui.sync.optInt("conflicts")}")
+                        for (change in ui.sync.optJSONArray("changes")?.objects().orEmpty().take(100)) Text(change.text("kind") + " · " + change.text("path"), style = MaterialTheme.typography.bodySmall)
+                        Button(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_pull", JSONObject().put("id", syncId), "Получение материалов GitHub") }) { Text("Получить, сохраняя конфликты") }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_push", JSONObject().put("id", syncId), "Отправка в отдельный черновой PR") }) { Text("Отправить в черновой PR") }
+                    }
+                    ui.draftUrl?.let { url -> TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }) { Text("Просмотреть PR на GitHub") } }
+                    Text("Рабочее хранилище", style = MaterialTheme.typography.headlineSmall)
+                    Text("Рабочий проект доступен для правки. Сборки и выпуски открываются только для чтения. Доступы к аккаунтам в эту папку не входят.")
+                    Button(onClick = { openStorage(context) }) { Text("Открыть файловый менеджер") }
+                    OutlinedButton(onClick = { openStorage(context, true) }) { Text("Выбрать папку через Android") }
+                    OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("refresh", title = "Обновление рабочей копии") }) { Text("Перечитать файлы") }
+                    OutlinedButton(onClick = { context.startService(Intent(context, StudioService::class.java).putExtra("command", "stop")) }) { Text("Остановить службу") }
+                    Text("Версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Подключение и выпуск") }, confirmButton = { TextButton(onClick = { help = false }) { Text("Понятно") } },
+        text = { SelectionContainer { Text("""Импортируйте JSON smi-access/v1. Все разделы необязательны; заполните нужные:
+{"schema":"smi-access/v1","github":{"repository":"dpsmpx/SocialMediaImage","token":""},"ssh":{"host":"","port":22,"user":"","root":"/home/account/site/public_html","private_key":"","passphrase":"","known_hosts":""},"mark_key":"","credentials":{"CS_PROD_TELEGRAM_BOT_TOKEN":""},"destinations":{"tg-devlog":{"status":"active","account":{"id":""},"target":{"id":""}}}}
+
+Ключ SSH и known_hosts импортируйте из своих файлов Termux; приложение не принимает неизвестный ключ сервера автоматически. mark_key — 64 hex-знака существующего ключа метки. Профиль шифруется Keystore, требует PIN и не выдаётся файловым менеджерам.
+
+Выпуск: соберите production → экспортируйте пакет метки → распакуйте в домашней папке Termux → python run-termux.py → импортируйте marked ZIP → откройте в браузере → сравните с хостингом → подтвердите точный выпуск.
+
+Глубокий анализ Git: «Факты → Полная история через Termux», затем python collect-termux.py. Импортируйте updated-sources.zip обратно и проверьте факты.
+
+GitHub получает черновики в отдельном PR. Для соцсетей канон должен быть сохранён в Git; получите актуальную основную ветку после слияния. VK/YouTube/Discord/GitHub/TikTok используют существующий ручной путь с пакетом и записью ссылки.""", Modifier.verticalScroll(rememberScrollState())) } })
+    ui.post?.let { PostDialog(it, ui) }
+    reconcile?.let { record ->
+        AlertDialog(onDismissRequest = { reconcile = null }, title = { Text("Проверьте публикацию на площадке") },
+            text = { Column {
+                Text("${record.text("item")} / ${record.text("variant")}. Повторная отправка заблокирована до сверки.")
+                OutlinedTextField(value = reconcileUrl, onValueChange = { reconcileUrl = it }, label = { Text("Ссылка на найденную публикацию") })
+            } }, confirmButton = { TextButton(enabled = !ui.busy && reconcileUrl.isNotBlank(), onClick = {
+                StudioModel.job("reconcile_post", JSONObject().put("publication", record.text("id")).put("exists", true).put("url", reconcileUrl), "Сверка результата")
+                reconcile = null
+            }) { Text("Найдена по этой ссылке") } }, dismissButton = { TextButton(enabled = !ui.busy, onClick = {
+                StudioModel.job("reconcile_post", JSONObject().put("publication", record.text("id")).put("exists", false), "Подтверждение отсутствия публикации")
+                reconcile = null
+            }) { Text("Проверено: публикации нет") } })
+    }
+    ui.releasePlan?.let { plan ->
+        val candidate = plan.getJSONObject("candidate")
+        val changes = plan.getJSONObject("changes")
+        AlertDialog(onDismissRequest = { StudioModel.update { it.copy(releasePlan = null) } }, title = { Text("Подтвердить выкладку сайта?") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(plan.text("target"))
+                Text("Добавить: ${changes.optInt("added")}; изменить: ${changes.optInt("changed")}; убрать: ${changes.optInt("removed")}")
+                Text("Страниц: ${candidate.optInt("pages")}. Версия: ${candidate.text("id")}")
+                Text("Файлы сначала загружаются отдельно и сверяются. Прежняя копия хранится до подтверждения результата. .well-known сохраняется.")
+                for (change in changes.optJSONArray("paths")?.objects().orEmpty().take(100)) Text(change.text("kind") + " · " + change.text("path"), style = MaterialTheme.typography.bodySmall)
+                Text("Отпечаток: ${candidate.text("approval")}", style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { TextButton(enabled = !ui.busy, onClick = { StudioModel.job("publish_site", JSONObject().put("approval", candidate.text("approval")), "Выкладка и полная сверка сайта") }) { Text("Выложить эту версию") } },
+            dismissButton = { TextButton(onClick = { StudioModel.update { it.copy(releasePlan = null) } }) { Text("Отмена") } })
+    }
+    selected?.let { v ->
+        AlertDialog(onDismissRequest = { selected = null }, confirmButton = { TextButton(onClick = { selected = null }) { Text("Закрыть") } },
+            title = { Text(v.text("title", v.text("id"))) },
+            text = { SelectionContainer { Text(v.text("text"), Modifier.verticalScroll(rememberScrollState())) } })
+    }
+}
+
+@Composable
+private fun ReleaseCard(release: JSONObject, enabled: Boolean) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val id = release.text("id")
+            Text(when (release.text("mode")) { "production" -> "Подготовленный выпуск"; "downloaded" -> "Копия хостинга"; else -> "Предпросмотр" }, style = MaterialTheme.typography.titleMedium)
+            Text(release.text("created_at") + " · страниц: " + release.optInt("pages"), style = MaterialTheme.typography.bodySmall)
+            if (release.has("source_matched") && !release.optBoolean("source_matched")) Text("Файлы сайта получены с сервера. Соответствие приложенных исходников этому сайту не подтверждено.", style = MaterialTheme.typography.bodySmall)
+            val errors = release.optJSONArray("errors")?.length() ?: 0
+            val checks = release.optJSONObject("validation")?.optInt("errors") ?: 0
+            if (errors + checks > 0) Text("Замечаний, препятствующих выпуску: ${errors + checks}", color = MaterialTheme.colorScheme.error)
+            if (release.text("mode") == "production") {
+                if (!release.optBoolean("marked")) OutlinedButton(enabled = enabled, onClick = {
+                    StudioModel.job("export", JSONObject().put("id", id).put("termux", true), "Пакет метки для Termux")
+                }) { Text("Подготовить метку в Termux") }
+                else Button(enabled = enabled && StudioModel.ui.connected && !StudioModel.ui.status.optBoolean("needs_recovery"), onClick = {
+                    StudioModel.job("release_plan", JSONObject().put("id", id), "Сравнение выпуска с хостингом")
+                }) { Text("Сравнить и выложить") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = enabled, onClick = { StudioModel.job("preview", JSONObject().put("id", id), "Открытие локального сайта") }) { Text("В браузере") }
+                OutlinedButton(enabled = enabled, onClick = { StudioModel.job("export", JSONObject().put("id", id), "Подготовка полного пакета") }) { Text("Скачать всё") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FactsScreen(ui: StudioUi) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val values = ui.facts.objects().filter { query.isBlank() || it.toString().contains(query, ignoreCase = true) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Проверяемые факты", style = MaterialTheme.typography.headlineSmall)
+            OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("analysis_bundle", title = "Пакет полного анализа для Termux") }) { Text("Полная история через Termux") }
+            OutlinedButton(enabled = ui.connected && !ui.busy, onClick = { StudioModel.job("collect_sources", title = "Сбор актуальных сведений репозиториев") }) { Text("Обновить источники GitHub") }
+            Text("Сведения API отделены от утверждённых фактов; полная история и измерения собираются существующим конвейером в Termux.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Поиск по фактам и источникам") }, modifier = Modifier.fillMaxWidth())
+        }
+        items(ui.sources.objects()) { source ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                Text(source.text("key"), style = MaterialTheme.typography.titleMedium)
+                Text(if (source.text("access") == "available") "Срез ${source.text("head").take(12)} · ${source.text("checked_at")}" else "UNKNOWN / AUTH REQUIRED · ${source.text("checked_at")}")
+                Text(source.text("evidence", source.text("source")), style = MaterialTheme.typography.bodySmall)
+            } }
+        }
+        items(values) { fact ->
+            Card(Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(fact.text("id") + " · " + fact.text("class"), style = MaterialTheme.typography.titleMedium)
+                        Text(fact.text("statement", fact.text("claim", fact.text("text", fact.text("value")))))
+                        Text("Источники: ${fact.opt("evidence")}", style = MaterialTheme.typography.bodySmall)
+                        if (fact.optBoolean("expired")) Text("Нужна повторная проверка · ${fact.text("recheck_by")}", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openStorage(context: android.content.Context, picker: Boolean = false) {
+    val authority = context.packageName + ".documents"
+    val tree = DocumentsContract.buildTreeDocumentUri(authority, "root")
+    val document = DocumentsContract.buildDocumentUriUsingTree(tree, "root")
+    val intent = if (picker) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, document)
+    else Intent(Intent.ACTION_VIEW).setDataAndType(document, DocumentsContract.Document.MIME_TYPE_DIR)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+    try { context.startActivity(if (picker) intent else Intent.createChooser(intent, "Открыть хранилище")) }
+    catch (_: ActivityNotFoundException) {
+        if (!picker) openStorage(context, true)
+        else StudioModel.update { it.copy(error = "Системный выбор документов недоступен") }
+    }
+}

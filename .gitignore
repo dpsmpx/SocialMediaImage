@@ -29,3 +29,16 @@ build/
 Thumbs.db
 .idea/
 .vscode/
+
+# Android / Python сборки (Д56)
+.gradle/
+.kotlin/
+local.properties
+**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Временный RAM-каталог сборки может быть ссылкой
+/mobile/app/build

@@ -89,3 +89,30 @@ typing-extensions 4.16.0, numpy 2.3.5, Pillow 13.0.0.
 у Pillow также HPND. В Termux numpy/Pillow устанавливаются системным
 пакетным менеджером; pip-lock не утверждает совместимость всех колёс
 PyPI с Android.
+
+## Android-приложение, 14 ноября 2026 (Д56)
+
+- Gradle 9.8.0, AGP 9.4.1, Kotlin 2.4.20, Compose BOM 2026.09.00,
+  activity-compose 1.13.0, core 1.18.0: закреплены в gradle/libs.versions.toml;
+  стек проверенного DPmetaApp, Android 11+, Java 17. Wrapper из DPmetaApp,
+  исходный SHA 96db774c26951ab0229003871326e0312ab7ea95, без его прикладного кода.
+- Chaquopy 17.2.0, CPython 3.12: встроенное исполнение существующего
+  tools/cs, официальный https://chaquo.com/chaquopy/doc/current/android.html
+  (совместимость AGP 7.3…9.5 проверена 14.11.2026), MIT/PSF.
+- Мобильный профиль PyYAML 6.0.3, jsonschema 4.17.3, pyrsistent 0.20.0
+  и attrs 26.1.0; PyYAML использует chaquopy-libyaml 0.2.5: конкретные колёса/версии и SHA256 в mobile/requirements-android.txt.
+  JSON Schema Draft202012 сохраняется. Этот профиль без нативного Rust
+  rpds-py, недоступного для Android в репозитории Chaquopy; профиль CLI
+  tools/requirements.txt не меняется. Совместимость проверяется теми же
+  тестами и схемами. В runtime применяются доверенные схемы приложения,
+  не исполняемый код из импортированных пакетов.
+- JSch 2.28.7 (BSD): SSH/SFTP на JVM. GitHub синхронизируется через
+  официальный REST API; JGit в APK не включён.
+- Bouncy Castle bcprov-jdk18on 1.87 (MIT): Ed25519/Ed448 для JSch на
+  Android, без замены системного provider. Требование — README mwiede/jsch;
+  версия и суммы закреплены в Gradle. Только crypto, без JGit/SSH-бинарника.
+- JUnit 4.13.2 (EPL): только тесты приложения.
+
+Сторонние зависимости не дают доступов к аккаунтам. Секреты автора
+не участвуют в сборке. Документация и лицензии библиотек сохраняются
+в их дистрибутивах; личные настройки в APK не подставляются.

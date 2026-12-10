@@ -28,30 +28,46 @@ from .schema import errors as schema_errors
 from .common import sha256_file
 
 
-def canonical_check(repo: Repo | None = None) -> Report:
+def canonical_history_findings(item) -> list:
+    """Неизменность и структура канона: общая граница CLI и мобильной подготовки."""
+    from .common import Finding
+    result = []
+    def error(message):
+        result.append(Finding("error", message))
+    canon = item.data.get("canonical")
+    versions = item.versions()
+    if canon:
+        nums = [v.version for v in versions]
+        if nums != list(range(1, len(nums) + 1)):
+            error(f"{item.id}: версии канона {nums} — не подряд с 1")
+        if canon.get("current") not in nums:
+            error(f"{item.id}: current v{canon.get('current')} нет среди версий")
+    for cv in versions:
+        if not cv.path.is_file():
+            error(f"{item.id}: нет файла {cv.record['file']}")
+            continue
+        if cv.doc.meta.get("version") != cv.version or cv.doc.meta.get("item") != item.id:
+            error(f"{item.id}/{cv.record['file']}: заголовок не совпадает с записью (item, version)")
+        if cv.sealed and sha256_file(cv.path) != cv.record["sha256"]:
+            error(f"{item.id}: канон v{cv.version} изменён после фиксации — правка только новой версией (Д22)")
+    return result
+
+
+def canonical_check(repo: Repo | None = None, item_id: str | None = None) -> Report:
     repo = repo or Repo()
     r = Report("canonical — канон и варианты площадок (Д22, Д28)")
     n_c = n_v = 0
     for item in load_items(repo):
+        if item_id and item.id != item_id:
+            continue
         if item.schema_version < 2:
             continue
-        canon = item.data.get("canonical")
         vs = item.versions()
-        if canon:
-            nums = [v.version for v in vs]
-            if nums != list(range(1, len(nums) + 1)):
-                r.error(f"{item.id}: версии канона {nums} — не подряд с 1")
-            if canon.get("current") not in nums:
-                r.error(f"{item.id}: current v{canon.get('current')} нет среди версий")
+        r.add(canonical_history_findings(item))
         for cv in vs:
             n_c += 1
             if not cv.path.is_file():
-                r.error(f"{item.id}: нет файла {cv.record['file']}")
                 continue
-            if cv.doc.meta.get("version") != cv.version or cv.doc.meta.get("item") != item.id:
-                r.error(f"{item.id}/{cv.record['file']}: заголовок не совпадает с записью (item, version)")
-            if cv.sealed and sha256_file(cv.path) != cv.record["sha256"]:
-                r.error(f"{item.id}: канон v{cv.version} изменён после фиксации — правка только новой версией (Д22)")
             for f in validate_canon(item, cv):
                 (r.error if (f.level == "error" and cv.sealed) else r.warn if f.level != "note" else r.note)(f.msg)
         for vid, v in item.variants().items():

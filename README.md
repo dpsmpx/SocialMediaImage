@@ -16,6 +16,24 @@ Author / Projects → Research / Facts → Canonical content → Adaptation → 
   → Website (dpsmpx.com) → Platform adapters → Publication journal → Analytics → Strategy (решения автора)
 ```
 
+## Android-приложение
+
+Самостоятельный пакет `com.dpsmpx.socialmediaimage`, Android 11+.
+Полный локальный сайт в браузере, неизменяемые выпуски и ZIP-пакеты,
+проверки фактов, источники GitHub, публикации и SAF-хранилище для
+Проводника/Total Commander. Встроенного ИИ и редактора статей нет.
+Профили подключений импортируются на устройстве; рабочие доступы
+не включаются в APK. Порядок установки, подключения и выпуска —
+[руководство Android](docs/mobile/CONNECTIONS.md),
+[объём версии и план](docs/mobile/ANDROID.md).
+
+Сборка: `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`
+(JDK 21, Android SDK 37, Python 3.12; wrapper и зависимости закреплены).
+Полный Android-прогон на Linux: `python3 mobile/tools/check_android.py`
+(также нужны sshd и ssh-keygen). SSH-тест использует только loopback и
+временные ключи; личные доступы для сборки не нужны. Обычный Gradle-прогон
+без `SMI_SFTP_FIXTURE` пропускает только этот живой SSH-тест.
+
 ## Состояние на 4 октября 2026
 
 | что | состояние |
@@ -110,10 +128,14 @@ Node.js и Playwright с Chromium (`docs/ARCHITECTURE.md`, «Окружение�
 (`assets/brand/fonts/OFL-IBM-Plex.txt`). Происхождение всех
 материалов — `docs/PROVENANCE.md`.
 
-## Самостоятельная контентная студия — 11 ноября 2026
+## Самостоятельная контентная студия
 
-Д53: актуальная работа возвращается из DPmetaApp отдельной веткой;
-DPprofile — компонент. Будущие мобильное приложение, Beget через
-универсальные профили и явный импорт ключей — требования, сейчас не
-реализуются. Сайт и выгрузка остаются на паузе. Сохранность переноса —
+SocialMediaImage и компонент DPprofile работают из собственного клона
+(Д53, Д56). [Android-студия](docs/mobile/ANDROID.md) (Д57) поддерживает
+предпросмотр, материалы, обмен пакетами и управление выпусками.
+[Подключения](docs/mobile/CONNECTIONS.md) настраивает автор на устройстве.
+Отчёты и APK 0.1.0-dev.2 сведены в
+[описании выпуска](docs/mobile/RELEASE_0.1.0-dev.2.md).
+С 10 декабря 2026 сайт снова доступен, разработка и проверки возобновлены
+(Д58). Сохранность переноса —
 [docs/direction/EXTRACTION.md](docs/direction/EXTRACTION.md).

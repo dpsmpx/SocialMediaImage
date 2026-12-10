@@ -1,0 +1,8 @@
+# Android: переносимая проверка Draft202012 без нативного Rust; см. docs/PROVENANCE.md.
+--require-hashes
+
+jsonschema @ https://files.pythonhosted.org/packages/c1/97/c698bd9350f307daad79dd740806e1a59becd693bd11443a0f531e3229b3/jsonschema-4.17.3-py3-none-any.whl --hash=sha256:a870ad254da1a8ca84b6a2905cac29d265f805acc57af304784962a2aa6508f6
+pyrsistent @ https://files.pythonhosted.org/packages/23/88/0acd180010aaed4987c85700b7cc17f9505f3edb4e5873e4dc67f613e338/pyrsistent-0.20.0-py3-none-any.whl --hash=sha256:c55acc4733aad6560a7f5f818466631f07efc001fd023f34a6c203f8b6df0f0b
+attrs @ https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+PyYAML==6.0.3 --hash=sha256:7da71790bffab3afe3bc3f5cd5e9fad9339665a42eeb7d74c7e14ce8c79c6b88 --hash=sha256:87246f43a85feead77894af22ce30d507c314320500f2e290ca46818b353b315
+chaquopy-libyaml==0.2.5 --hash=sha256:77f594d82adf2a1baf5f8340324ef06b7f54b1b0725b7d9b4ce8367e270ad5a2 --hash=sha256:752dc7ffa8337196a053d5a58a74c66a9f8b3cfe1afee122b97b5be7762b8a5d

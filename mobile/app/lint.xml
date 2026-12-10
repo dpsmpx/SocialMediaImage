@@ -1,0 +1,7 @@
+<lint>
+    <!-- Это напоминания об обновлениях, а не дефекты: версии закреплены и
+         сверяются по SHA256, смена — проверенным изменением в каталоге. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+</lint>
