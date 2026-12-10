@@ -129,6 +129,9 @@ private fun StudioScreen() {
                     item {
                         Text("Локальный сайт", style = MaterialTheme.typography.headlineSmall)
                         Text("Предпросмотр всех страниц, сборки и полный пакет для внешней обработки.")
+                        Button(enabled = ready, onClick = {
+                            context.startActivity(Intent(context, SiteEditorActivity::class.java))
+                        }) { Text("Редактировать сайт") }
                         OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("download_site", title = "Скачивание и сверка полного сайта") }) { Text("Скачать сайт с хостинга") }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }

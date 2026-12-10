@@ -25,13 +25,14 @@ import re
 import shutil
 import struct
 import urllib.parse
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
 
 from ..common import image_size
 from ..core import markup, sensitive
-from ..core.content import (POST_CATEGORIES, CItem, Variant, approval_state, load_items, resolved_alt, resolved_body,
+from ..core.content import (POST_CATEGORIES, CItem, Variant, approval_state, load_items, media_files, resolved_alt, resolved_body,
                             stale_reasons)
 from ..core.inject import progress_set, resolve
 from ..core.ledger import Ledger
@@ -42,6 +43,7 @@ from ..progress.figures import render as render_figure
 from . import ecosystem, feeds
 from . import path as journey
 from .i18n import PLATFORM_NAMES, t
+from .presentation import MEDIA as EDITOR_MEDIA, Presentation
 
 E = html.escape
 
@@ -151,6 +153,8 @@ class BuildReport:
 
 
 class SiteBuild:
+    editor_preview = False
+
     def __init__(self, repo: Repo, env: str = "staging", include: tuple = (), drafts: bool | None = None):
         if env not in ("staging", "production", "development"):
             raise ValueError(f"окружение сайта {env}")
@@ -173,6 +177,10 @@ class SiteBuild:
         self._articles: list = []  # статьи (category: article) — раздел /articles/
         self._tokens: dict | None = None
         self._path_data: dict | None = None
+        self.presentation = Presentation(repo, env)
+        self._custom_paths: set[str] = set()
+        self.editor_pages: dict = {}
+        self.editor_menu: dict = {}
 
     # ------------------------------------------------------- данные
     def _published(self) -> dict[tuple, dict]:
@@ -224,19 +232,20 @@ class SiteBuild:
                 title = v.m("title") or item.data.get("title")
                 summary = v.m("summary") or markup.first_text(blocks)
                 img = alt = size = None
-                media = v.m("media") or []
+                media = media_files(v)
                 if media:
-                    img = f"/media/{item.id}/{Path(media[0]).name}"
+                    ref, file = media[0]
+                    img = f"/media/{item.id}/{file.name}"
                     alts = resolved_alt(v, self.base)
                     alt = alts[0].text if alts else None
                     if not alt:
-                        self.report.errors.append(f"{item.id}/{vid}: у {media[0]} нет media_alt — изображение без текста-замены")
+                        self.report.errors.append(f"{item.id}/{vid}: у {ref} нет media_alt — изображение без текста-замены")
                     # Размеры — из файла: место под картинку занято до загрузки, страница не сдвигается (аудит сайта, S-02).
                     try:
-                        w, h, _ = image_size(item.dir / media[0])
+                        w, h, _ = image_size(file)
                         size = (w, h)
                     except (OSError, ValueError, struct.error) as err:
-                        self.report.errors.append(f"{item.id}/{vid}: размеры {media[0]} не прочитать ({err}) — страница сдвинется при загрузке")
+                        self.report.errors.append(f"{item.id}/{vid}: размеры {ref} не прочитать ({err}) — страница сдвинется при загрузке")
                 out.append(Entry(item, v, v.lang, item.url_path(v.lang), title, summary,
                                  markup.to_html(blocks), date, item.category,
                                  draft=not (approved and published), stale=stale, image=img, image_alt=alt, image_size=size,
@@ -281,14 +290,16 @@ class SiteBuild:
             items.append(("ecosystem", self.eco_cfg()["path"]))
         items += [(k, path) for k, path in self.nav_pages(lang)]
         items += [("articles", self.articles_path(lang)), ("news", "/news/"), ("about", f"{pre}/about/")]
+        links = [(key, path, t(lang, key)) for key, path in items
+                 if not (key == "about" and not self._about.get(lang)) and not (key == "articles" and not self._articles)]
+        links.extend((path, path, page['title']) for path, page in self.presentation.extras(lang)
+                     if page.get('menu') and path in self._custom_paths)
+        if self.editor_preview:
+            self.editor_menu[lang] = [{'path': path, 'label': label} for _, path, label in links]
         out = []
-        for key, href in items:
-            if key == "about" and not self._about.get(lang):
-                continue
-            if key == "articles" and not self._articles:
-                continue
+        for key, href, label in self.presentation.order_nav(lang, links):
             cls = ' class="current" aria-current="page"' if key == current else ""
-            out.append(f'<a href="{href}"{cls}>{E(t(lang, key))}</a>')
+            out.append(f'<a href="{E(href)}"{cls}>{E(label)}</a>')
         other = "en" if lang == "ru" else "ru"
         if other in alt:
             out.append(f'<a class="lang" href="{alt[other]}" hreflang="{other}" lang="{other}" '
@@ -388,7 +399,7 @@ class SiteBuild:
         if not e:
             return None
         home = self.cfg.get("home") or {}
-        main = (f"<h1>{E(e.title)}</h1>" + self.draft_note(e) + e.html
+        main = (f"<h1>{E(e.title)}</h1>" + self.draft_note(e) + (img_tag(e, 'cover') if e.image else '') + e.html
                 + f'<h2>{E(t(lang, "follow"))}</h2>' + self.link_list(home.get("social_links", []), lang))
         return Page(e.path, lang, e.title, e.summary, main, "profile", self._alt(self._about_path("ru"), self._about_path("en")),
                     e.image or self.og_default(), [self.person_jsonld(lang)], e.draft, lastmod=e.date)
@@ -450,7 +461,8 @@ class SiteBuild:
         web = e.item.data.get("website") or {}
         toc, body = self.toc(body, e.lang) if web.get("toc") else ("", body)
         lead = f'<p class="lead">{E(e.summary)}</p>' if e.summary else ""
-        main = f'<article class="page-{E(web.get("nav") or "plain")}"><h1>{E(e.title)}</h1>{self.draft_note(e)}{lead}{toc}{body}</article>'
+        cover = img_tag(e, 'cover') if e.image else ''
+        main = f'<article class="page-{E(web.get("nav") or "plain")}"><h1>{E(e.title)}</h1>{self.draft_note(e)}{lead}{cover}{toc}{body}</article>'
         langs = {x.lang: x.path for x in self._pages if x.item.id == e.item.id}
         used = sorted({m.split(".")[0] for m in FIGURE_MARK.findall(e.html)})
         dates = [e.date] + [progress_set(self.repo, ds).data["period"]["cutoff"][:10] for ds in used]
@@ -695,10 +707,13 @@ class SiteBuild:
                                                                     "news" if page.path.startswith("/news/") else
                                                                     "articles" if "/articles/" in page.path else
                                                                     "about" if "/about/" in page.path else "")
+        if page.path in self._custom_paths:
+            current = page.path
         footer = (f'<p>{E(self.signature(page.lang))} · '
                   f'<a href="/feed.xml">Atom</a> · <a href="/rss.xml">RSS</a> · <a href="/feed.json">JSON Feed</a></p>'
                   + (f'<p>Шрифты IBM Plex — SIL OFL 1.1 (<a href="/fonts/OFL-IBM-Plex.txt">лицензия</a>).</p>' if page.lang == "ru" else
                      f'<p>IBM Plex fonts — SIL OFL 1.1 (<a href="/fonts/OFL-IBM-Plex.txt">license</a>).</p>'))
+        footer += self.presentation.footer(page.lang)
         return tpl.substitute(lang=page.lang, title=E(self.doc_title(page)), description=E(page.description), head="\n".join(head),
                               banner=banner, home="/en/" if page.lang == "en" else "/", theme=self.tokens()["color"]["ink"]["hex"],
                               theme_light=((self.tokens().get("site_light") or {}).get("color") or self.tokens()["color"])["ink"]["hex"],
@@ -716,6 +731,12 @@ class SiteBuild:
     def tokens(self) -> dict:
         if self._tokens is None:
             self._tokens = json.loads(self.repo.path("assets", "brand", "tokens.json").read_text(encoding="utf-8"))
+            palette = self.presentation.data['palette']
+            if palette:
+                light = self._tokens.setdefault('site_light', {}).setdefault('color', deepcopy(self._tokens['color']))
+                for theme, target in [('dark', self._tokens['color']), ('light', light)]:
+                    for key, color in palette.get(theme, {}).items():
+                        target[key]['hex'] = color
         return self._tokens
 
     def css(self) -> str:
@@ -899,6 +920,8 @@ class SiteBuild:
 
     def build(self, out: Path) -> BuildReport:
         self.report = BuildReport(self.env, out)
+        self.report.errors.extend(self.presentation.errors)
+        self._custom_paths = set()
         self._warned = set()
         self._og = self._resolve_og()
         if out.exists():
@@ -947,7 +970,27 @@ class SiteBuild:
                 tags.setdefault(tg, []).append(e)
         for tg, ps in sorted(tags.items()):
             pages.append(pg(self.page_tag, tg, ps))
+        reserved = {p.path for p in pages} | {item.url_path(lang) for item in load_items(self.repo) for lang in langs}
+        for lang in langs:
+            for path, value in self.presentation.extras(lang):
+                if path in reserved or path.startswith(('/articles/', '/en/articles/', '/news/', '/tags/', '/projects/', '/en/projects/')):
+                    self.report.errors.append(f"Адрес добавленной страницы занят: {path}")
+                    continue
+                self._custom_paths.add(path)
+                pages.append(Page(path, lang, value['title'], value.get('description', ''),
+                                  f'<h1>{E(value["title"])}</h1>', image=self.og_default()))
+        entry_for = {e.path: e for e in entries}
+        for lang, entry in self._about.items():
+            entry_for['/en/' if lang == 'en' else '/'] = entry
+        rendered = []
         for page in pages:
+            entry = entry_for.get(page.path)
+            page, sections = self.presentation.compose(page, self.editor_preview, bool(entry and entry.path == page.path))
+            rendered.append(page)
+            if self.editor_preview:
+                self.editor_pages[page.path] = {'title': page.title, 'description': page.description, 'lang': page.lang,
+                                                'sections': sections,
+                                                'entry': [entry.item.id, entry.variant.id] if entry else None}
             if len(page.description) > DESCRIPTION_MAX:
                 # Описание — текст объекта (Д12): короче — только новой версией варианта, сборка лишь говорит (P-14).
                 self.report.warnings.append(f"{page.path}: описание {len(page.description)} знаков — длиннее "
@@ -957,10 +1000,11 @@ class SiteBuild:
         for lang in ("ru", "en") if "en" in langs else ("ru",):
             nf = self.not_found_page(lang)
             self.write(out, nf.path, self.render(nf))
+        for name in sorted(self.presentation.media_names(self.presentation.data)):
+            self.write(out, f'/media/site/{name}', self.repo.path(EDITOR_MEDIA, name).read_bytes())
         # медиа вариантов и изображение по умолчанию
         for e in entries:
-            for ref in e.variant.m("media") or []:
-                src = e.item.dir / ref
+            for _, src in media_files(e.variant):
                 if src.is_file():
                     self.write(out, f"/media/{e.item.id}/{src.name}", src.read_bytes())
         og = self.cfg.get("og_default") or {}
@@ -989,7 +1033,7 @@ class SiteBuild:
         self.write(out, "/feed.xml", feeds.atom(self, visible))
         self.write(out, "/rss.xml", feeds.rss(self, visible))
         self.write(out, "/feed.json", feeds.json_feed(self, visible))
-        self.write(out, "/sitemap.xml", feeds.sitemap(self, [p for p in pages if not p.draft]))
+        self.write(out, "/sitemap.xml", feeds.sitemap(self, [p for p in rendered if not p.draft]))
         robots = "User-agent: *\nDisallow: /\n" if self.noindex else f"User-agent: *\nAllow: /\nSitemap: {self.base}/sitemap.xml\n"
         self.write(out, "/robots.txt", robots)
         api = feeds.api(self, entries)

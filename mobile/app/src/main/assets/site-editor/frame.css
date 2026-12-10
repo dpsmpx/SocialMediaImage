@@ -1,0 +1,9 @@
+.smi-editor-section { position: relative; }
+.smi-editor-section:hover, .smi-editor-section:focus-within { outline: 1px dashed var(--human); outline-offset: 5px; }
+.smi-edit {
+  position: absolute; z-index: 1; inset: 5px 0 auto auto; min-width: 34px; min-height: 34px;
+  border: 1px solid var(--human); border-radius: 7px; background: var(--graphite); color: var(--paper);
+  font: 17px system-ui, sans-serif; cursor: pointer;
+}
+.smi-edit:focus-visible { outline: 3px solid var(--human); }
+.smi-active { outline: 2px solid var(--human); outline-offset: 5px; }
