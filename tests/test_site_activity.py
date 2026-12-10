@@ -103,6 +103,9 @@ class SiteActivity(unittest.TestCase):
         with self.assertRaises(HTTPError) as unauthorized:
             self.call('inbox')
         self.assertEqual(unauthorized.exception.code, 401)
+        with self.assertRaises(HTTPError) as retry:
+            self.call('retry', authenticated=True)
+        self.assertEqual(retry.exception.code, 404)
         _, inbox = self.call('inbox', authenticated=True)
         self.assertEqual(len(inbox['messages']), 1)
         self.assertEqual(inbox['messages'][0]['content'], message['text'])

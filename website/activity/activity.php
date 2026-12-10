@@ -184,17 +184,20 @@ function contact(PDO $db, array $data): string {
 try {
     $manifest = document(__DIR__ . '/pages.json');
     $pages = $manifest['pages'] ?? [];
-    $operation = $_GET['op'] ?? '';
+    $retry = PHP_SAPI === 'cli' && ($argv[1] ?? '') === 'retry-contact';
+    $operation = $retry ? 'retry' : ($_GET['op'] ?? '');
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
-    if (!in_array($operation, ['stats', 'activity', 'contact', 'inbox', 'report'], true)) response(['error' => 'not_found'], 404);
-    if ($method !== (in_array($operation, ['activity', 'contact'], true) ? 'POST' : 'GET')) response(['error' => 'method'], 405);
+    if (!$retry) {
+        if (!in_array($operation, ['stats', 'activity', 'contact', 'inbox', 'report'], true)) response(['error' => 'not_found'], 404);
+        if ($method !== (in_array($operation, ['activity', 'contact'], true) ? 'POST' : 'GET')) response(['error' => 'method'], 405);
+    }
     if (in_array($operation, ['stats', 'activity', 'report'], true) && empty($manifest['analytics'])) response(['error' => 'not_found'], 404);
-    if (in_array($operation, ['contact', 'inbox'], true) && empty($manifest['contact'])) response(['error' => 'not_found'], 404);
+    if (in_array($operation, ['contact', 'inbox', 'retry'], true) && empty($manifest['contact'])) response(['error' => 'not_found'], 404);
     $parent = realpath(dirname(__DIR__, 2));
     if ($parent === false) throw new RuntimeException('Invalid root');
     $directory = $parent . '/.smi-state';
     if (is_link($directory)) throw new RuntimeException('Invalid storage');
-    $settings = in_array($operation, ['contact', 'inbox', 'report'], true) ? document($directory . '/config.json') : [];
+    $settings = in_array($operation, ['contact', 'inbox', 'report', 'retry'], true) ? document($directory . '/config.json') : [];
     $secret = $settings['token'] ?? '';
     $configured = is_string($secret) && preg_match('/\A[a-f0-9]{64}\z/', $secret);
     if ($operation === 'contact' && !$configured) response(['error' => 'service_unavailable'], 503);
@@ -205,6 +208,9 @@ try {
     $payload = $method === 'POST' ? input($manifest) : [];
     $db = db($directory);
     switch ($operation) {
+        case 'retry':
+            telegram($db, $settings);
+            exit(0);
         case 'stats': response(stats($db, route($_GET['page'] ?? null, $pages)));
         case 'activity': response(activity($db, $payload, $pages));
         case 'contact':
@@ -244,5 +250,9 @@ try {
 } catch (BadRequest | JsonException $e) {
     response(['error' => $e instanceof BadRequest ? $e->getMessage() : 'invalid_json'], $e->getMessage() === 'try_later' ? 429 : 400);
 } catch (Throwable $e) {
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, "Temporary contact service error\n");
+        exit(1);
+    }
     response(['error' => 'service_unavailable'], 503);
 }
