@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор сайта</title>
+  <link rel="stylesheet" href="/_studio/editor.css">
+  <script src="/_studio/editor.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <button id="back" class="quiet icon" aria-label="В приложение">←</button>
+      <label class="route"><span class="host">dpsmpx.com</span><select id="route" aria-label="Открыть страницу"></select></label>
+      <button id="reload" class="quiet icon" aria-label="Обновить рабочую копию" title="Обновить рабочую копию">↻</button>
+      <button id="undo" class="quiet icon" aria-label="Отменить последнее сохранение" title="Отменить последнее сохранение">↶</button>
+    </div>
+    <nav class="tools" aria-label="Действия редактора">
+      <button id="page">Страница</button>
+      <button id="add">＋ Добавить</button>
+      <button id="nav">Меню</button>
+      <button id="theme">Тема</button>
+      <button id="approve" class="quiet" aria-label="Одобрить оформление">Одобрить</button>
+    </nav>
+    <p id="status" role="status" aria-live="polite">Открываем рабочую копию…</p>
+  </header>
+  <main class="work">
+    <div class="canvas"><iframe id="preview" sandbox="allow-same-origin" title="Страница dpsmpx.com"></iframe></div>
+    <aside id="panel" hidden aria-label="Свойства страницы">
+      <header class="panel-head"><h1 id="panel-title"></h1><button id="close" class="quiet icon" aria-label="Закрыть свойства">×</button></header>
+      <div id="form" class="form"></div>
+      <footer id="panel-actions" class="panel-actions" hidden><button id="save" class="primary">Сохранить</button></footer>
+    </aside>
+  </main>
+</body>
+</html>

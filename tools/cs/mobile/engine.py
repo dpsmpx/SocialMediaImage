@@ -459,6 +459,9 @@ class Studio:
     def call(self, command: str, data: dict | None = None):
         data = data or {}
         with LOCK, bound(self.workspace, self.trusted):
+            if command.startswith("editor_"):
+                from .editor import Editor
+                return Editor(self).action(command, data)
             if command in {"post_detail", "prepare_variant", "approve_variant", "export_post", "record_manual", "reconcile_post", "publications"}:
                 from .publications import action
                 return action(self, command, data)
