@@ -161,8 +161,9 @@ class StudioService : Service() {
                             val client = Hosting(settings(config)); hosting = client
                             val proof = client.use { it.download(dest) }
                             check(lifetime.get()) { "Служба остановлена; прежний выпуск сохранён" }
-                            engine.call("adopt_download", JSONObject().put("folder", dest.path).put("proof", JSONObject(proof)))
-                            StudioModel.update { it.copy(message = "Полная копия сайта сохранена и дважды сверена с хостингом. Дата прежней публикации неизвестна") }
+                            val release = engine.call("adopt_download", JSONObject().put("folder", dest.path).put("proof", JSONObject(proof)))
+                            val dateStatus = if (release.isNull("published_at")) "Дата выпуска неизвестна" else "Дата подтверждённого выпуска сохранена"
+                            StudioModel.update { it.copy(message = "Офлайн-копия сайта дважды сверена с хостингом. $dateStatus") }
                             resultNotification("Сайт сохранён", "Полная последняя версия доступна без сети")
                         } catch (_: com.jcraft.jsch.JSchException) {
                             throw IllegalStateException("SSH: проверьте ключ, known_hosts, сеть и права. При Ed25519 проверьте поддержку формата ключа")

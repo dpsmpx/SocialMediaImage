@@ -317,7 +317,7 @@ private fun FactsScreen(ui: StudioUi) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(fact.text("id") + " · " + fact.text("class"), style = MaterialTheme.typography.titleMedium)
                         Text(fact.text("statement", fact.text("claim", fact.text("text", fact.text("value")))))
-                        Text("Источники: " + fact.opt("evidence").toString(), style = MaterialTheme.typography.bodySmall)
+                        Text("Источники: ${fact.opt("evidence")}", style = MaterialTheme.typography.bodySmall)
                         if (fact.optBoolean("expired")) Text("Нужна повторная проверка · ${fact.text("recheck_by")}", color = MaterialTheme.colorScheme.error)
                     }
                 }

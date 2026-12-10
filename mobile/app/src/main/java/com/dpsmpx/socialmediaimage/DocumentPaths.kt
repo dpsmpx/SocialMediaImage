@@ -35,8 +35,9 @@ class DocumentPaths(private val studio: File) {
         val p = entry(parent)
         require(p.writable && p.file?.isDirectory == true && allowedName(name)) { "Запись недоступна" }
         val target = entry(parent + "/" + name)
-        require(target.file?.exists() == false) { "Файл уже существует" }
-        check(if (directory) target.file!!.mkdir() else target.file!!.createNewFile()) { "Не удалось создать файл" }
+        val file = requireNotNull(target.file) { "Запись недоступна" }
+        require(!file.exists()) { "Файл уже существует" }
+        check(if (directory) file.mkdir() else file.createNewFile()) { "Не удалось создать файл" }
         return target
     }
 

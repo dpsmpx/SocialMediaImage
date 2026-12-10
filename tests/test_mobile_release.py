@@ -53,11 +53,22 @@ class MobileReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.studio.call('confirm_release', {'id': marked['id'], 'proof': {'files': {}}})
             self.assertIsNone(self.studio.status()['last_release'])
-            self.studio.call('confirm_release', {'id': marked['id'], 'proof': {'files': marked['files']}})
+            confirmed = self.studio.call('confirm_release', {'id': marked['id'], 'proof': {'files': marked['files']}})
             self.assertEqual(self.studio.status()['last_release'], marked['id'])
             self.assertTrue(list((self.studio.workspace / 'data/provenance/site-releases').glob('mobile-*/manifest.json')))
             with zipfile.ZipFile(self.studio.call('export')['file']) as archive:
                 self.assertNotIn('runtime-mark-key', archive.namelist())
+
+            download = self.studio.root / 'private/download-hosting'
+            shutil.copytree(self.studio.release(marked['id']) / 'site', download)
+            result = self.studio.call('adopt_download', {'folder': str(download), 'proof': manifest(download)})
+            self.assertEqual(result, confirmed)
+            self.assertEqual(self.studio.status()['last_published_at'], confirmed['published_at'])
+
+            (download / 'index.html').write_text('<html>Другой выпуск</html>')
+            result = self.studio.call('adopt_download', {'folder': str(download), 'proof': manifest(download)})
+            self.assertNotEqual(result['id'], confirmed['id'])
+            self.assertIsNone(self.studio.status()['last_published_at'])
 
     def test_signature_covers_source_and_all_bytes(self):
         from tools.cs.mobile.termux import sign

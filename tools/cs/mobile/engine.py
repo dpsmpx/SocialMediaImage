@@ -429,6 +429,15 @@ class Studio:
         index = (path / "index.html").read_text(errors="replace").lower()
         if "домен не прилинкован" in index or "beget.com/parking" in index:
             raise ValueError("На хостинге заглушка; последний выпуск не изменён")
+        state = json.loads(self.state.read_text()) if self.state.exists() else {}
+        previous = state.get("last_release") or ""
+        if ID.fullmatch(previous):
+            saved = self.releases / previous
+            metadata = saved / "release.json"
+            if metadata.is_file() and (saved / "site").is_dir():
+                info = json.loads(metadata.read_text())
+                if info.get("files") == values == manifest(saved / "site"):
+                    return info
         key = uuid.uuid4().hex
         pending = self.root / ("pending-" + key)
         try:
