@@ -14,8 +14,8 @@ dpsmpx
 │   └── PixRogue (Python, Rogue) ............. BACKGROUND
 │
 ├── Apps
-│   ├── DP AIM Trainer (закрытый) ........... BACKGROUND (периферия)
-│   └── DP_Clock (Android, закрытый) ........ BACKGROUND (периферия)
+│   ├── DP AIM Trainer ..................... BACKGROUND (периферия)
+│   └── DP_Clock (Android, GPL-3.0) ......... BACKGROUND (периферия)
 │
 ├── Engine / Systems
 │   └── движок Galdhold + полигон ........... PRIMARY (как часть Galdhold)

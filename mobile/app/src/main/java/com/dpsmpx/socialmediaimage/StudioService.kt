@@ -85,12 +85,26 @@ class StudioService : Service() {
                             require(imported.optString("schema") == "smi-access/v1") { "Нужен профиль smi-access/v1" }
                             AccessVault(this).save(imported)
                             access = imported
-                            StudioModel.update { it.copy(connected = true, message = "Профиль импортирован в защищённое хранилище") }
+                            StudioModel.update { it.copy(connected = true, inbox = null, siteReport = null, message = "Профиль импортирован в защищённое хранилище") }
                         } finally { bytes.fill(0) }
                     }
                     "forget_access" -> {
                         access = null; AccessVault(this).delete()
-                        StudioModel.update { it.copy(connected = false, message = "Сохранённые доступы удалены") }
+                        StudioModel.update { it.copy(connected = false, inbox = null, siteReport = null, message = "Сохранённые доступы удалены") }
+                    }
+                    "site_inbox", "site_report" -> {
+                        val profile = access ?: throw IllegalStateException("Разблокируйте подключения")
+                        val result = JSONObject(engine.connected(command, data, profile, lifetime))
+                        if (lifetime.get()) StudioModel.update {
+                            if (command == "site_inbox") {
+                                if (data.has("before")) {
+                                    val previous = it.inbox?.optJSONArray("messages")?.objects().orEmpty()
+                                    val next = result.getJSONArray("messages").objects()
+                                    result.put("messages", org.json.JSONArray((previous + next).distinctBy { message -> message.text("id") }))
+                                }
+                                it.copy(inbox = result)
+                            } else it.copy(siteReport = result)
+                        }
                     }
                     "sync_preview", "sync_pull", "sync_push", "collect_sources" -> {
                         val profile = access ?: throw IllegalStateException("Разблокируйте доступы через PIN телефона")
@@ -268,7 +282,7 @@ class StudioService : Service() {
         lifetime.set(false); access = null; hosting?.close(); hosting = null
         preview?.close(); preview = null
         worker.shutdownNow()
-        StudioModel.update { it.copy(busy = false, preview = null, connected = false) }
+        StudioModel.update { it.copy(busy = false, preview = null, connected = false, inbox = null, siteReport = null) }
         super.onDestroy()
     }
 }

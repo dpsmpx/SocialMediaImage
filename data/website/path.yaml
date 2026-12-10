@@ -14,16 +14,16 @@
 # «Всё в одном» (DPmetaApp D-28, 10.10.2026; П2-28): DP_AI_Orcestrator — подсистема DPmetaApp, а не
 # отдельный проект: на маршруте с этой станции без своего квадрата (merged), в цели — подсистема ИИ.
 schema: path/v1
-as_of: 2026-10-25                       # «сейчас» на маршруте
+as_of: 2026-12-10                       # «сейчас» на маршруте
 
 # Кто есть на пути и в цели. group — цвет квадрата на маршруте: game — игра, core — ядро на срезе
 # 5 октября, new — репозитории после среза, periphery — свои проекты вне ядра с работой в октябре (Д43,
 # DPvisualisation D-23), hidden — без публичного имени. kind: repo | service | other.
 # role, stage — факты (как роли раздела «Экосистема», site.yaml ecosystem.roles); plan: true — ещё не начато.
 nodes:
-  galdhold:        {name: Galdhold, kind: repo, group: game, role: {fact: GH-GENRE}, stage: {fact: GH-STAGES}}
-  dplang:          {name: DPlang, kind: repo, group: core, role: {fact: DP-WHAT}, stage: {fact: DP-STAGE}}
-  smi:             {name: SocialMediaImage, kind: repo, group: core, role: {fact: SMI-WHAT}, stage: {fact: SMI-SITE}}
+  galdhold:        {name: Galdhold, kind: repo, group: game, role: {fact: GH-GENRE}, stage: {fact: GH-PUBLIC-STAGE}}
+  dplang:          {name: DPlang, kind: repo, group: core, role: {fact: DP-WHAT}, stage: {fact: DP-PUBLIC-STAGE}}
+  smi:             {name: SocialMediaImage, kind: repo, group: core, role: {fact: SMI-WHAT}, stage: {fact: SMI-SITE-2026-12-10}}
   dpverify:        {name: DP-Verify, kind: repo, group: core, role: {fact: VRF-WHAT}, stage: {fact: VRF-NOW}}
   dpprofile:       {name: DPprofile, kind: repo, group: core, role: {fact: PRF-WHAT}, stage: {fact: PRF-STAGE}}
   dplearn:         {name: DPlearn, kind: repo, group: core, role: {fact: LRN-WHAT}, stage: {fact: LRN-STAGE}}
@@ -35,10 +35,10 @@ nodes:
   dpvisualisation: {name: DPvisualisation, kind: repo, group: new, role: {fact: VIS-WHAT, idx: 1}}
   orchestrator:    {name: DP_AI_Orcestrator, kind: repo, group: new, role: {fact: ORC-WHAT}}
   dpai:            {name: {ru: подсистема ИИ в DPmetaApp, en: the AI subsystem in DPmetaApp}, kind: other, role: {fact: ORC-WHAT}}
-  aimtrainer:      {name: DP AIM Trainer, kind: repo, group: periphery, role: {fact: AIM-WHAT}, stage: {fact: AIM-STAGE}}
-  dpclock:         {name: DP_Clock, kind: repo, group: periphery, role: {fact: CLK-WHAT}, stage: {fact: CLK-STAGE}}
-  tjtm:            {name: True Joint Tile Maker, kind: repo, group: periphery, role: {fact: TJTM-WHAT}, stage: {fact: TJTM-NOW}}
-  andorslove:      {name: Andors-Love, kind: repo, group: periphery, role: {fact: AL-WHAT}}
+  aimtrainer:      {name: DP AIM Trainer, kind: repo, group: periphery, role: {fact: AIM-WHAT}, stage: {fact: AIM-CURRENT}}
+  dpclock:         {name: DP_Clock, kind: repo, group: periphery, role: {fact: CLK-WHAT}, stage: {fact: CLK-CURRENT}}
+  tjtm:            {name: True Joint Tile Maker, kind: repo, group: periphery, role: {fact: TJTM-DESCRIPTION}, stage: {fact: TJTM-CURRENT}}
+  andorslove:      {name: Andors-Love, kind: repo, group: periphery, role: {fact: AL-WHAT}, stage: {fact: AL-CURRENT}}
   github:          {name: GitHub, kind: service}
   site:            {name: {ru: сайт dpsmpx.com, en: the dpsmpx.com site}, kind: service}
   sessions:        {name: {ru: сессии Claude, en: Claude sessions}, kind: other}

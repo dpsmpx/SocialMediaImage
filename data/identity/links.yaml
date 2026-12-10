@@ -91,9 +91,9 @@ links:
     platform: github
     url: https://github.com/dpsmpx/DPlang
     role: ссылка из профиля GitHub
-    status: broken_for_public
-    checked: 2026-10-04
-    notes: закрытый репозиторий (IC-04).
+    status: ok
+    checked: 2026-12-10
+    notes: публичный репозиторий; лицензия проприетарная (DP-PRIVATE).
   - id: L-TPH-GUIDE
     platform: telegraph
     url: https://telegra.ph/Gajd-razrabotka-krupnyh-proektov-s-pomoshchyu-nejrosetej-09-29

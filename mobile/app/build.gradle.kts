@@ -11,7 +11,7 @@ android {
         applicationId = "com.dpsmpx.socialmediaimage"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = rootProject.version.toString()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

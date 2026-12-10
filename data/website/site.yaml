@@ -1,5 +1,6 @@
 # Сайт dpsmpx.com (Д21, Д32, Д35; docs/platforms/WEBSITE.md).
 schema: site/v1
+activity: {analytics: true, contact: true}   # Д60: собственный учёт и обращения
 hosting: beget                           # Д35: .htaccess вместо _headers
 title: {ru: dpsmpx, en: dpsmpx}
 canonical_base: https://dpsmpx.com       # канонические адреса (§79) — не зависят от окружения
@@ -43,6 +44,6 @@ ecosystem:                               # Д43, Д51: система по сл�
   # роли и стадии репозиториев на странице — только из реестра фактов (Д6, Д43); без факта — не выводятся; «ID@N» — N-я формулировка
   roles: {galdhold: GH-GENRE, dplang: DP-WHAT, dpverify: VRF-WHAT, smi: SMI-WHAT, dpprofile: PRF-WHAT, dplearn: LRN-WHAT,
           market: MKT-WHAT, dpmeta: META-WHAT, dpmetaapp: APP-NOW, dpmonetization: MON-WHAT, dpvisualisation: VIS-WHAT@1,
-          aimtrainer: AIM-WHAT, dpclock: CLK-WHAT, andorslove: AL-WHAT, tjtm: TJTM-WHAT}
-  stages: {galdhold: GH-STAGES, dplang: DP-STAGE, smi: SMI-SITE, dpverify: VRF-NOW, dpprofile: PRF-STAGE, dplearn: LRN-STAGE,
-           market: MKT-NOW, dpmeta: META-STAGE, aimtrainer: AIM-STAGE, dpclock: CLK-STAGE, tjtm: TJTM-NOW}
+          aimtrainer: AIM-WHAT, dpclock: CLK-WHAT, andorslove: AL-WHAT, tjtm: TJTM-DESCRIPTION}
+  stages: {galdhold: GH-PUBLIC-STAGE, dplang: DP-PUBLIC-STAGE, smi: SMI-SITE-2026-12-10, dpverify: VRF-NOW, dpprofile: PRF-STAGE, dplearn: LRN-STAGE,
+           market: MKT-NOW, dpmeta: META-STAGE, aimtrainer: AIM-CURRENT, dpclock: CLK-CURRENT, tjtm: TJTM-CURRENT, andorslove: AL-CURRENT}

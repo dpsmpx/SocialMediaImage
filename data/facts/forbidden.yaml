@@ -75,7 +75,7 @@ rules:
   - id: CL-OPEN-SOURCE
     severity: fatal
     pattern: '(?i)(открыт\w*\s+(исходн\w+\s+)?код|open[\s-]source|source[\s-]available|исходники\s+доступны)'
-    reason: Код Galdhold и DPlang закрыт (GH-PRIVATE, DP-PRIVATE).
+    reason: Репозиторий Galdhold закрыт; DPlang публикуется по проприетарной лицензии (GH-PRIVATE, DP-PRIVATE).
   - id: CL-CI
     severity: major
     pattern: '\bCI\b'

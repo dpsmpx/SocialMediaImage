@@ -198,7 +198,7 @@ class Editor:
         kind, key = data['kind'], data.get('key')
         path, schema, old = self.source(kind, key)
         new = data.get('value')
-        fields(new, ' '.join(old) + {'project': ' tagline status links facts former_names page', 'fact': ' allowed_wording evidence',
+        fields(new, ' '.join(old) + {'project': ' tagline status links facts former_names page description features', 'fact': ' allowed_wording evidence',
                                     'home': ' social_links contact', 'ecosystem': ' roles stages'}.get(kind, ''), 'источник')
         if kind in ('fact', 'link'):
             root = self.repo.yaml(path)

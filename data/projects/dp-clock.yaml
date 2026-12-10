@@ -9,9 +9,10 @@ brand: author
 order: 4
 page: true
 tagline: CLK-WHAT
-status: CLK-STAGE
+status: CLK-CURRENT
+description: [CLK-WHAT]
+features: [CLK-FEATURES]
 facts:
-  - {label: status, facts: [CLK-STAGE]}
   - {label: code, facts: [CLK-PRIVATE]}
 links: []
 repository: null

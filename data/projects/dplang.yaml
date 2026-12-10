@@ -8,9 +8,10 @@ brand: dplang
 order: 2
 page: true
 tagline: DP-WHAT
-status: DP-STAGE
+status: DP-PUBLIC-STAGE
+description: [DP-DOCS]
+features: [DP-PUBLIC-FEATURES]
 facts:
-  - {label: status, facts: [DP-STAGE]}
   - {label: code, facts: [DP-PRIVATE]}
 links: []
 repository: null

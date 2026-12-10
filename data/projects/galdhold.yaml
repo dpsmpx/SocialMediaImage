@@ -9,12 +9,12 @@ brand: galdhold
 order: 1
 page: true
 tagline: GH-GENRE
-status: GH-STAGES
+status: GH-PUBLIC-STAGE
+description: [GH-STAGES]
+features: [GH-COMBAT, GH-ENGINE, GH-ASSETS]
 facts:
-  - {label: technology, facts: [GH-TECH, GH-ENGINE, GH-ASSETS]}
-  - {label: platforms, facts: [GH-ANDROID, GH-RELEASE-PLAN, GH-WINDOWS]}
-  - {label: status, facts: [GH-STAGES]}
-  - {label: scale, facts: [GH-LOC, GH-CHECKS]}
+  - {label: technology, facts: [GH-TECH]}
+  - {label: platforms, facts: [GH-ANDROID, GH-RELEASE-PLAN]}
   - {label: code, facts: [GH-PRIVATE]}
 links:
   - {id: L-TG-DEVLOG, ru: дневник разработки, en: dev log (in Russian)}

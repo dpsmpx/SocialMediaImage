@@ -40,7 +40,7 @@ from ..core.repo import Repo
 from ..progress.dataset import fmt_date
 from ..progress.figures import FIGURE_MARK
 from ..progress.figures import render as render_figure
-from . import ecosystem, feeds
+from . import activity, ecosystem, feeds
 from . import path as journey
 from .i18n import PLATFORM_NAMES, t
 from .presentation import MEDIA as EDITOR_MEDIA, Presentation
@@ -160,6 +160,7 @@ class SiteBuild:
             raise ValueError(f"окружение сайта {env}")
         self.repo, self.env = repo, env
         self.cfg = repo.site()
+        self.activity = self.cfg.get("activity", {}) if env == "production" and self.cfg.get("hosting") == "beget" else {}
         envcfg = (self.cfg.get("environments") or {}).get("staging" if env == "development" else env) or {}
         self.base = (envcfg.get("base_url") or "").rstrip("/")
         self.noindex = bool(envcfg.get("noindex", env != "production"))
@@ -292,6 +293,8 @@ class SiteBuild:
         items += [("articles", self.articles_path(lang)), ("news", "/news/"), ("about", f"{pre}/about/")]
         links = [(key, path, t(lang, key)) for key, path in items
                  if not (key == "about" and not self._about.get(lang)) and not (key == "articles" and not self._articles)]
+        if self.activity.get('contact'):
+            links.append(('contact', activity.contact_path(lang), t(lang, 'contact')))
         links.extend((path, path, page['title']) for path, page in self.presentation.extras(lang)
                      if page.get('menu') and path in self._custom_paths)
         if self.editor_preview:
@@ -497,7 +500,17 @@ class SiteBuild:
         tag = self.fact(p["tagline"], lang) if p.get("tagline") else None
         if tag:
             head += f'<p class="lead">{E(tag)}</p>'
-        main = head + f'<table class="facts">{"".join(rows)}</table>'
+        description = [self.fact(fid, lang) for fid in p.get('description', []) if fid != p.get('tagline')]
+        features = [text for fid in p.get('features', []) if (text := self.fact(fid, lang))]
+        stage = self.fact(p['status'], lang) if p.get('status') else None
+        main = head + ''.join(f'<p>{E(text)}</p>' for text in description if text)
+        if features:
+            main += f'<h2 id="features">{E(t(lang, "features"))}</h2><ul>'
+            main += ''.join(f'<li>{E(text)}</li>' for text in features) + '</ul>'
+        if stage:
+            main += f'<h2 id="project-progress">{E(t(lang, "project_progress"))}</h2><p>{E(stage)}</p>'
+        if rows:
+            main += f'<table class="facts">{"".join(rows)}</table>'
         if p.get("links"):
             main += f'<h2>{E(t(lang, "links"))}</h2>' + self.link_list(p["links"], lang)
         related = [e for e in entries if e.is_post and p["id"] in (e.item.data.get("source_projects") or [])]
@@ -697,6 +710,9 @@ class SiteBuild:
         for ld in jsonld:
             head.append('<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>")
         head += page.head
+        if (self.activity.get("analytics") and page.path.endswith("/")
+                or self.activity.get("contact") and page.path == activity.contact_path(page.lang)):
+            head.append(activity.SCRIPT)
         banner = f'<div class="banner" role="note">{E(t(page.lang, "staging"))}</div>' if self.noindex else ""
         navs = {path: key for lg in ("ru", "en") for key, path in self.nav_pages(lg)}
         if self.eco_cfg():
@@ -707,6 +723,8 @@ class SiteBuild:
                                                                     "news" if page.path.startswith("/news/") else
                                                                     "articles" if "/articles/" in page.path else
                                                                     "about" if "/about/" in page.path else "")
+        if self.activity.get("contact") and page.path == activity.contact_path(page.lang):
+            current = "contact"
         if page.path in self._custom_paths:
             current = page.path
         footer = (f'<p>{E(self.signature(page.lang))} · '
@@ -714,6 +732,8 @@ class SiteBuild:
                   + (f'<p>Шрифты IBM Plex — SIL OFL 1.1 (<a href="/fonts/OFL-IBM-Plex.txt">лицензия</a>).</p>' if page.lang == "ru" else
                      f'<p>IBM Plex fonts — SIL OFL 1.1 (<a href="/fonts/OFL-IBM-Plex.txt">license</a>).</p>'))
         footer += self.presentation.footer(page.lang)
+        if self.activity.get("analytics") and page.path.endswith("/"):
+            footer += activity.footer(page)
         return tpl.substitute(lang=page.lang, title=E(self.doc_title(page)), description=E(page.description), head="\n".join(head),
                               banner=banner, home="/en/" if page.lang == "en" else "/", theme=self.tokens()["color"]["ink"]["hex"],
                               theme_light=((self.tokens().get("site_light") or {}).get("color") or self.tokens()["color"])["ink"]["hex"],
@@ -762,6 +782,8 @@ class SiteBuild:
 
     def _headers(self) -> dict:
         h = dict(SECURITY_HEADERS)
+        if any(self.activity.values()):
+            h["Content-Security-Policy"] = CSP.replace("script-src 'none'", "script-src 'self'")
         if self.noindex:
             h["X-Robots-Tag"] = "noindex, nofollow"
         return h
@@ -970,6 +992,12 @@ class SiteBuild:
                 tags.setdefault(tg, []).append(e)
         for tg, ps in sorted(tags.items()):
             pages.append(pg(self.page_tag, tg, ps))
+        if self.activity.get('contact'):
+            for lang in langs:
+                title = t(lang, 'contact')
+                pages.append(Page(activity.contact_path(lang), lang, title, title,
+                                  f'<h1>{E(title)}</h1>' + activity.contact_form(lang),
+                                  alternates=self._alt('/contact/', '/en/contact/')))
         reserved = {p.path for p in pages} | {item.url_path(lang) for item in load_items(self.repo) for lang in langs}
         for lang in langs:
             for path, value in self.presentation.extras(lang):
@@ -1018,6 +1046,9 @@ class SiteBuild:
         # тема, значок, заголовки, шрифты, фиды, карта, robots, API
         css = self.css()
         self.write(out, "/style.css", css)
+        if any(self.activity.values()):
+            for path, data in activity.resources(self.repo, rendered, self.activity):
+                self.write(out, path, data)
         self.write(out, "/favicon.svg", self.favicon())
         self.write(out, *self.headers_file())
         if self.cfg.get("hosting") == "beget" and "en" in langs:

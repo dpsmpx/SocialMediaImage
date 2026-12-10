@@ -443,7 +443,7 @@ function drawFooter() {
 const labels = {statement: 'Утверждение', allowed_wording: 'Формулировки', evidence: 'Источники',
   source: 'Источник', date: 'Дата', ref: 'Ссылка или коммит', verification: 'Уровень проверки', kind: 'Тип',
   title: 'Заголовок', name: 'Название', ru: 'Русский', en: 'English', stations: 'Станции', texts: 'Тексты',
-  goals: 'Цели', goal: 'Цель', nodes: 'Узлы', fact: 'Факт', idx: 'Номер формулировки (с 0)', milestone: 'Веха',
+  description: 'Описание проекта', features: 'Особенности проекта', goals: 'Цели', goal: 'Цель', nodes: 'Узлы', fact: 'Факт', idx: 'Номер формулировки (с 0)', milestone: 'Веха',
   social_links: 'Публичные ссылки', contact: 'Контакт', projects: 'Проекты', tagline: 'Короткое описание (факт)',
   status: 'Статус', stages: 'Стадии', roles: 'Роли', links: 'Ссылки', label: 'Подпись', order: 'Порядок',
   page: 'Показывать страницу проекта', facts: 'Факты проекта', weight: 'Роль проекта', former_names: 'Предыдущие названия',
@@ -491,7 +491,7 @@ function drawSource(result, request) {
       group.append(el('summary', title), tree(value, key));
       return group;
     }
-    if (key === 'fact' || key === 'tagline' || key === 'status' && request.kind === 'project' || ['stages', 'roles', 'facts'].includes(parentKey)) {
+    if (key === 'fact' || key === 'tagline' || key === 'status' && request.kind === 'project' || ['stages', 'roles', 'facts', 'description', 'features'].includes(parentKey)) {
       const opts = [['', 'Выбрать факт'], ...facts];
       if (value && !opts.some(([id]) => id === value)) opts.push([value, value]);
       return select(title, value, opts, set);

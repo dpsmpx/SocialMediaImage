@@ -9,7 +9,9 @@ brand: author
 order: 6
 page: true
 tagline: AL-WHAT
-status: null
+status: AL-CURRENT
+description: [AL-WHAT]
+features: [AL-FEATURES]
 facts:
   - {label: code, facts: [AL-OPEN]}
 links:
