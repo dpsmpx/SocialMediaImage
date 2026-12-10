@@ -78,7 +78,8 @@
 - **Что и где.**
   - README профиля GitHub: раздел «VoxelRPG», ссылка на
     `github.com/dpsmpx/3D_Voxel_OpenWorld_RPG` (закрыт — 404 для
-    посетителя), ссылка на `github.com/dpsmpx/DPlang` (закрыт — 404).
+    посетителя), ссылка на `github.com/dpsmpx/DPlang` (на 04.10.2026 — 404,
+    на 10.12.2026 репозиторий доступен под проприетарной лицензией).
   - YouTube: описание «Главный проект — VoxelRPG (C++20 + Vulkan) для
     Android», ссылка «3D_Voxel_OpenWorld_RPG» на закрытый репозиторий;
     название ролика — «VoxelRPG — …».

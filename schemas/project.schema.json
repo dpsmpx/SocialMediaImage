@@ -59,6 +59,8 @@
         "null"
       ]
     },
+    "description": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "features": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "facts": {
       "type": "array",
       "items": {

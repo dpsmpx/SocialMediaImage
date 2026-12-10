@@ -9,9 +9,10 @@ brand: author
 order: 5
 page: true
 tagline: TJTM-WHAT
-status: TJTM-NOW
+status: TJTM-CURRENT
+description: [TJTM-DESCRIPTION]
+features: [TJTM-FEATURES]
 facts:
-  - {label: status, facts: [TJTM-NOW]}
   - {label: code, facts: [TJTM-OPEN]}
 links:
   - {id: L-GH-TJTM, ru: репозиторий на GitHub, en: repository on GitHub}

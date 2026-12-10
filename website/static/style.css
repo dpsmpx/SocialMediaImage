@@ -405,3 +405,14 @@ nav.crumbs a { padding: 4px 0; }
   .route h3 { font-size: 17px; }
   .route-strip li { margin-right: 12px; font-size: 14px; }
 }
+
+/* Статистика страницы и форма обращений (Д60). */
+.site-metrics { color: var(--mist); }
+.site-metrics output { color: var(--paper); font-variant-numeric: tabular-nums; }
+.site-contact { max-width: 40rem; display: grid; gap: .65rem; }
+.site-contact textarea { box-sizing: border-box; width: 100%; padding: .6rem; font: inherit; color: var(--paper);
+  background: var(--graphite); border: 1px solid var(--mist); border-radius: .35rem; resize: vertical; }
+.site-contact button { justify-self: start; min-height: 44px; padding: .35rem .85rem; font: inherit;
+  color: var(--ink); background: var(--human); border: 0; border-radius: .35rem; cursor: pointer; }
+.site-contact output { min-height: 1.6em; }
+.site-contact .contact-extra { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }

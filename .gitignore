@@ -8,6 +8,9 @@
 cookies*.txt
 *.cookies
 secrets/
+**/.smi-state/
+smi-access*.json
+smi-beget*.json
 local/
 .claude/settings.local.json
 

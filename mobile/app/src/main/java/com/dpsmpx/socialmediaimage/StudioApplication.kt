@@ -41,6 +41,8 @@ data class StudioUi(
     val releasePlan: JSONObject? = null,
     val post: JSONObject? = null,
     val publications: JSONArray = JSONArray(),
+    val inbox: JSONObject? = null,
+    val siteReport: JSONObject? = null,
 )
 
 /** Только UI-снимки; доступы не входят в состояние Compose, Intent, Bundle или savedState. */

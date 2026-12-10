@@ -55,6 +55,8 @@ private fun StudioScreen() {
     var reconcile by remember { mutableStateOf<JSONObject?>(null) }
     var reconcileUrl by remember { mutableStateOf("") }
     var help by remember { mutableStateOf(false) }
+    var siteView by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(ui.connected) { if (!ui.connected) siteView = null }
     var exportFile by remember { mutableStateOf<File?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val file = exportFile
@@ -133,6 +135,14 @@ private fun StudioScreen() {
                             context.startActivity(Intent(context, SiteEditorActivity::class.java))
                         }) { Text("Редактировать сайт") }
                         OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("download_site", title = "Скачивание и сверка полного сайта") }) { Text("Скачать сайт с хостинга") }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = {
+                            siteView = "inbox"
+                            StudioModel.job("site_inbox", title = "Чтение обращений")
+                        }) { Text("Обращения с сайта") }
+                        OutlinedButton(enabled = ready && ui.connected, onClick = {
+                            siteView = "report"
+                            StudioModel.job("site_report", title = "Чтение статистики")
+                        }) { Text("Статистика сайта") }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = ready, onClick = { StudioModel.job("build", title = "Сборка предпросмотра") }) { Text("Собрать просмотр") }
                             OutlinedButton(enabled = ready, onClick = { StudioModel.job("build", JSONObject().put("mode", "production"), "Подготовка выпуска") }) { Text("Выпуск") }
@@ -223,7 +233,7 @@ private fun StudioScreen() {
     }
     if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Подключение и выпуск") }, confirmButton = { TextButton(onClick = { help = false }) { Text("Понятно") } },
         text = { SelectionContainer { Text("""Импортируйте JSON smi-access/v1. Все разделы необязательны; заполните нужные:
-{"schema":"smi-access/v1","github":{"repository":"dpsmpx/SocialMediaImage","token":""},"ssh":{"host":"","port":22,"user":"","root":"/home/account/site/public_html","private_key":"","passphrase":"","known_hosts":""},"mark_key":"","credentials":{"CS_PROD_TELEGRAM_BOT_TOKEN":""},"destinations":{"tg-devlog":{"status":"active","account":{"id":""},"target":{"id":""}}}}
+{"schema":"smi-access/v1","github":{"repository":"dpsmpx/SocialMediaImage","token":""},"ssh":{"host":"","port":22,"user":"","root":"/home/account/site/public_html","private_key":"","passphrase":"","known_hosts":""},"mark_key":"","site":{"token":""},"credentials":{"CS_PROD_TELEGRAM_BOT_TOKEN":""},"destinations":{"tg-devlog":{"status":"active","account":{"id":""},"target":{"id":""}}}}
 
 Ключ SSH и known_hosts импортируйте из своих файлов Termux; приложение не принимает неизвестный ключ сервера автоматически. mark_key — 64 hex-знака существующего ключа метки. Профиль шифруется Keystore, требует PIN и не выдаётся файловым менеджерам.
 
@@ -233,6 +243,12 @@ private fun StudioScreen() {
 
 GitHub получает черновики в отдельном PR. Для соцсетей канон должен быть сохранён в Git; получите актуальную основную ветку после слияния. VK/YouTube/Discord/GitHub/TikTok используют существующий ручной путь с пакетом и записью ссылки.""", Modifier.verticalScroll(rememberScrollState())) } })
     ui.post?.let { PostDialog(it, ui) }
+    siteView?.let { view ->
+        if (ui.connected) SiteVisitorDialog(view, ui) {
+            siteView = null
+            StudioModel.update { it.copy(inbox = null, siteReport = null) }
+        }
+    }
     reconcile?.let { record ->
         AlertDialog(onDismissRequest = { reconcile = null }, title = { Text("Проверьте публикацию на площадке") },
             text = { Column {
@@ -266,6 +282,106 @@ GitHub получает черновики в отдельном PR. Для со
             title = { Text(v.text("title", v.text("id"))) },
             text = { SelectionContainer { Text(v.text("text"), Modifier.verticalScroll(rememberScrollState())) } })
     }
+}
+
+@Composable
+private fun SiteVisitorDialog(view: String, ui: StudioUi, close: () -> Unit) {
+    val inbox = view == "inbox"
+    val page = ui.siteReport?.text("page").orEmpty()
+    val visitor = ui.siteReport?.text("visitor").orEmpty()
+    var visitorsOpen by remember { mutableStateOf(false) }
+    fun report(path: String = "", visitorId: String = "") {
+        val data = JSONObject()
+        if (path.isNotEmpty()) data.put("page", path)
+        if (visitorId.isNotEmpty()) data.put("visitor", visitorId)
+        StudioModel.job("site_report", data, "Чтение статистики")
+    }
+    AlertDialog(
+        onDismissRequest = { if (!ui.busy) close() },
+        title = { Text(if (inbox) "Обращения с сайта" else "Статистика сайта") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (ui.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                ui.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+                if (inbox) {
+                    val messages = ui.inbox?.optJSONArray("messages")?.objects()
+                    if (messages?.isEmpty() == true) item { Text("Обращений пока нет") }
+                    items(messages.orEmpty()) { message ->
+                        val date = java.time.Instant.ofEpochSecond(message.optLong("created"))
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                        val delivery = if (message.text("delivery") == "sent") "Доставлено в Telegram" else "Ожидает Telegram"
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("$date · $delivery", style = MaterialTheme.typography.labelMedium)
+                            SelectionContainer { Text(message.text("content")) }
+                        }
+                    }
+                    ui.inbox?.text("before")?.takeIf { it.isNotEmpty() }?.let { before ->
+                        item { TextButton(enabled = !ui.busy, onClick = {
+                            StudioModel.job("site_inbox", JSONObject().put("before", before), "Чтение старых обращений")
+                        }) { Text("Показать более ранние") } }
+                    }
+                } else if (page.isEmpty()) {
+                    val pages = ui.siteReport?.optJSONArray("pages") ?: JSONArray()
+                    items((0 until pages.length()).mapNotNull { pages.optString(it).takeIf(String::isNotEmpty) }) { path ->
+                        TextButton(enabled = !ui.busy, onClick = { report(path) }) { Text(path) }
+                    }
+                } else {
+                    val totals = ui.siteReport?.optJSONObject("totals")
+                    val rows = ui.siteReport?.optJSONArray("hours")?.objects().orEmpty()
+                    val sections = ui.siteReport?.optJSONArray("sections")?.objects().orEmpty()
+                    val recent = ui.siteReport?.optJSONArray("recent")?.objects().orEmpty()
+                    item {
+                        TextButton(enabled = !ui.busy, onClick = { report() }) { Text("Все страницы") }
+                        Text(page)
+                        Text("Посетителей сайта " + (totals?.optLong("visitors") ?: 0))
+                        Text("Просмотр этой страницы " + duration(totals?.optLong("milliseconds") ?: 0))
+                        Text("Последние 7 дней, UTC", style = MaterialTheme.typography.labelMedium)
+                        if (recent.isNotEmpty()) Box {
+                            TextButton(enabled = !ui.busy, onClick = { visitorsOpen = true }) {
+                                Text(if (visitor.isEmpty()) "Все посетители" else "Посетитель " + visitor.take(8))
+                            }
+                            DropdownMenu(expanded = visitorsOpen, onDismissRequest = { visitorsOpen = false }) {
+                                DropdownMenuItem(text = { Text("Все посетители") }, onClick = {
+                                    visitorsOpen = false
+                                    report(page)
+                                })
+                                for (entry in recent) DropdownMenuItem(
+                                    text = { Text(entry.text("visitor").take(8) + " · " + entry.text("first_hour")) },
+                                    onClick = {
+                                        visitorsOpen = false
+                                        report(page, entry.text("visitor"))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (rows.isEmpty()) item { Text("За этот период просмотров нет") }
+                    if (sections.isNotEmpty()) item { Text("Больше всего времени", style = MaterialTheme.typography.titleSmall) }
+                    items(sections) { section ->
+                        Text(section.text("section") + " · " + duration(section.optLong("milliseconds")))
+                    }
+                    if (rows.isNotEmpty()) item { Text("Просмотры по часам", style = MaterialTheme.typography.titleSmall) }
+                    items(rows) { row ->
+                        Column {
+                            Text(row.text("section"), style = MaterialTheme.typography.titleSmall)
+                            val hour = row.text("hour").replace("T", " ").removeSuffix("Z")
+                            Text("$hour · " + duration(row.optLong("milliseconds")) + " · " + row.optInt("visitors") + " посет.")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = !ui.busy, onClick = close) { Text("Закрыть") } },
+        dismissButton = { TextButton(enabled = !ui.busy, onClick = {
+            if (inbox) StudioModel.job("site_inbox", title = "Чтение обращений") else report(page, visitor)
+        }) { Text("Обновить") } },
+    )
+}
+
+private fun duration(millis: Long): String {
+    val seconds = millis / 1000
+    return "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
 }
 
 @Composable

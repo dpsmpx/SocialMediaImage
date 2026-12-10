@@ -122,6 +122,7 @@ facts:
       en: ["a voxel action-RPG with an open procedural world"]
     evidence:
       - {kind: doc, source: "dpsmpx/Galdhold docs/direction/DECISIONS.md §1, ROADMAP этапы 3–4", ref: "f2ba263", date: 2026-10-04, verification: reported}
+      - {kind: doc, source: "dpsmpx/Galdhold-public-README README.md", ref: "c5b34bdd8ed4ad1f128ef33205f002c55ab332b3", date: 2026-12-10, verification: observed}
   - id: GH-COMBAT
     subject: galdhold
     class: FACT
@@ -260,9 +261,10 @@ facts:
     allowed_wording:
       ru: ["закрыты этапы: движок, живое поселение, регионы; идёт подготовка версии 1"]
       en: ["completed stages: the engine, a living settlement, regions; version 1 is in preparation"]
-    recheck_by: 2026-11-04
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/Galdhold ROADMAP/ROADMAP.md, «Этапы развития»", ref: "f2ba263", date: 2026-10-04, verification: reported}
+      - {kind: doc, source: "dpsmpx/Galdhold README.md, «Состояние проекта»", ref: "f27f6225ee401966716db96ead179b1e58f7187f", date: 2026-12-10, verification: reported}
   - id: GH-READINESS
     subject: galdhold
     class: FACT
@@ -376,6 +378,17 @@ facts:
       en: ["I'm designing my own programming language, DPlang"]
     evidence:
       - {kind: doc, source: "dpsmpx/DPlang README.md", ref: "66e461c", date: 2026-10-04, verification: reported}
+  - id: DP-PUBLIC-FEATURES
+    subject: dplang
+    class: FACT
+    risk: medium
+    public: true
+    statement: DPlang ставит в приоритет надёжность, детерминизм и контролируемость. Бэкенд компилятора переводит программу в C11.
+    allowed_wording:
+      ru: ["Приоритеты языка — надёжность, детерминизм и контролируемость. Бэкенд компилятора переводит программу в C11."]
+      en: ["The language prioritizes reliability, deterministic behavior and control. The compiler backend translates programs to C11."]
+    evidence:
+      - {kind: doc, source: "dpsmpx/DPlang README.md", ref: "0c40ca0dccca2c2196b76f93661f1084756c1d08", date: 2026-12-10, verification: reported}
   - id: DP-STAGE
     subject: dplang
     class: FACT
@@ -444,16 +457,29 @@ facts:
   - id: DP-PRIVATE
     subject: dplang
     class: FACT
-    risk: low
+    risk: medium
     public: true
-    statement: DPlang — закрытый проект с временной проприетарной лицензией.
+    statement: Репозиторий DPlang публично виден на GitHub; код под проприетарной лицензией без разрешения на свободное
+      использование.
     allowed_wording:
-      ru: ["код закрыт"]
-      en: ["closed source"]
+      ru:
+      - Репозиторий DPlang публично виден на GitHub; код под проприетарной лицензией без разрешения на свободное использование.
+      en:
+      - The DPlang repository is publicly visible on GitHub. Its code remains proprietary and is not licensed for
+        unrestricted use.
+    recheck_by: '2027-01-10'
     evidence:
-      - {kind: doc, source: "dpsmpx/DPlang README.md, LICENSE", ref: "66e461c", date: 2026-10-04, verification: reported}
+    - kind: platform_page
+      source: dpsmpx/DPlang видимость репозитория
+      ref: 0c40ca0dccca2c2196b76f93661f1084756c1d08
+      date: '2026-12-10'
+      verification: observed
+    - kind: doc
+      source: dpsmpx/DPlang LICENSE
+      ref: 0c40ca0dccca2c2196b76f93661f1084756c1d08
+      date: '2026-12-10'
+      verification: observed
 
-  # ---------------------------------------------------------------- прочие проекты
   - id: AL-WHAT
     subject: andors_love
     class: FACT
@@ -536,9 +562,21 @@ facts:
     allowed_wording:
       ru: ["сайт выгружен на хостинг 5 октября 2026"]
       en: ["the site went live on its host on 5 October 2026"]
-    recheck_by: 2026-11-05
     evidence:
       - {kind: doc, source: "dpsmpx/SocialMediaImage ROADMAP/ROADMAP.md, П2-01 и П2-02", ref: "e286ff8", date: 2026-10-05, verification: reported}
+  - id: SMI-SITE-2026-12-10
+    subject: socialmediaimage
+    class: FACT
+    risk: low
+    public: true
+    statement: Сайт dpsmpx.com восстановлен и отвечает по HTTPS. В Android доступен визуальный редактор страниц сайта.
+    allowed_wording:
+      ru: ["сайт доступен по HTTPS, в Android добавлен визуальный редактор страниц"]
+      en: ["the site is available over HTTPS, and the Android app includes a visual page editor"]
+    recheck_by: 2027-01-10
+    evidence:
+      - {kind: platform_page, source: "dpsmpx.com, HTTP 200 по HTTPS", ref: "https://dpsmpx.com/", date: 2026-12-10, verification: observed}
+      - {kind: code, source: "dpsmpx/SocialMediaImage PR #36", ref: "06b048fecd4191749501a7e2ecc803da7674fc80", date: 2026-12-10, verification: observed}
   - id: VRF-WHAT
     subject: dp_verify
     class: FACT
@@ -576,10 +614,11 @@ facts:
     allowed_wording:
       ru: ["кандидат версии 1.0; его проверки подключены в Galdhold"]
       en: ["a 1.0 release candidate; its checks run in Galdhold"]
-    recheck_by: 2026-11-08
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/DP-Verify README.md («Состояние»), ROADMAP/ROADMAP.md (этапы 0–7 — [+], этап 8 — [ ])", ref: "6c57f07", date: 2026-10-25, verification: reported}
       - {kind: doc, source: "dpsmpx/Galdhold CLAUDE.md: проверки через DP Verify (Р21)", ref: "5aebe330", date: 2026-10-25, verification: reported}
+      - {kind: doc, source: "dpsmpx/DP-Verify README.md, «Состояние»", ref: "4e19caf297d744d7c5a037ebdc272cefa80e8eec", date: 2026-12-10, verification: reported}
   - id: PRF-WHAT
     subject: dpprofile
     class: FACT
@@ -600,10 +639,11 @@ facts:
     allowed_wording:
       ru: ["выполнено 4 этапа из 6; текст книги не пишется"]
       en: ["4 of 6 stages complete; the book itself is not being written"]
-    recheck_by: 2026-11-08
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/DPprofile README.md, блок состояния (строит tools/verify/readme_status.py)", ref: "3e76c10", date: 2026-10-04, verification: reported}
       - {kind: doc, source: "dpsmpx/DPprofile main — без новых коммитов с 4 октября (сверено)", ref: "3e76c10", date: 2026-10-25, verification: reported}
+      - {kind: doc, source: "dpsmpx/DPprofile README.md, «Состояние»", ref: "fab79570cffd67b2bb5d4931ad8a63f5daf29ebd", date: 2026-12-10, verification: reported}
   - id: LRN-WHAT
     subject: dplearn
     class: FACT
@@ -624,10 +664,11 @@ facts:
     allowed_wording:
       ru: ["версия 0.1.0: ядро и пилотный домен готовы"]
       en: ["version 0.1.0: the core and a pilot domain are ready"]
-    recheck_by: 2026-11-08
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/DPlearn README.md, «Состояние»", ref: "d2565dd", date: 2026-10-04, verification: reported}
       - {kind: doc, source: "dpsmpx/DPlearn main — без новых коммитов с 4 октября (сверено)", ref: "d2565dd", date: 2026-10-25, verification: reported}
+      - {kind: doc, source: "dpsmpx/DPlearn README.md, «Состояние»", ref: "65d86129a1d103421fe762f4d58e9a17b095b507", date: 2026-12-10, verification: reported}
   - id: MKT-WHAT
     subject: dp_game_market
     class: FACT
@@ -663,9 +704,10 @@ facts:
     allowed_wording:
       ru: ["версия 0.3.0 до выпуска: командная строка, 358 тестов, данные пока синтетические"]
       en: ["version 0.3.0, pre-release: a command-line tool, 358 tests, synthetic data so far"]
-    recheck_by: 2026-11-08
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/DP_game_market_analytic_system docs/HANDOFF.md (версии, тесты), README.md (команды dpm, синтетические данные)", ref: "a04506a", date: 2026-10-25, verification: reported}
+      - {kind: doc, source: "dpsmpx/DP_game_market_analytic_system main, версия документации сохранилась", ref: "a04506ac0eff832c7b084464131385ace01f6209", date: 2026-12-10, verification: observed}
   - id: META-WHAT
     subject: dpmeta
     class: FACT
@@ -738,7 +780,8 @@ facts:
       en: ["project portfolio analysis: from evidence to decision — core skeleton"]
     evidence:
       - {kind: doc, source: "dpsmpx/DPmonetization tools/dpmon/__init__.py", ref: "f6d30fe", date: 2026-10-06, verification: reported}
-    recheck_by: 2026-11-06
+      - {kind: doc, source: "dpsmpx/DPmonetization main, версия сохранилась", ref: "f6d30fe9d03a8d3d82d67198c56752cb6486ec95", date: 2026-12-10, verification: observed}
+    recheck_by: 2027-01-10
   - id: VIS-WHAT
     subject: dpvisualisation
     class: FACT
@@ -1037,9 +1080,10 @@ facts:
     allowed_wording:
       ru: ["замер реакции и разминка перед шутерами: конструктор замеров, рекорды по параметрам, реплеи лучших попыток"]
       en: ["reaction testing and warm-up before shooters: a test builder, records per settings, replays of the best attempts"]
-    recheck_by: 2026-11-25
+    recheck_by: 2027-01-10
     evidence:
       - {kind: decision, source: "dpsmpx/AIM_Trainer_pas docs/direction/DECISIONS.md D-37, D-38, D-39, D-09; CLAUDE.md", ref: "443a3ea", date: 2026-10-25, verification: decision}
+      - {kind: doc, source: "dpsmpx/AIM_Trainer_pas README.md", ref: "9de09df30bb1596adc120c5aa5777d826ed80d52", date: 2026-12-10, verification: observed}
   - id: AIM-STAGE
     subject: aim_trainer
     class: FACT
@@ -1055,16 +1099,32 @@ facts:
     evidence:
       - {kind: doc, source: "dpsmpx/AIM_Trainer_pas ROADMAP/ROADMAP.md (задачи [+] и [ ]), DECISIONS.md D-08, D-10", ref: "443a3ea", date: 2026-10-25, verification: reported}
   - id: AIM-PRIVATE
-    subject: aim_trainer
+    subject: aim-trainer
     class: FACT
-    risk: low
+    risk: medium
     public: true
-    statement: Код закрыт — «© 2026 dpsmpx. Все права защищены» (D-91); репозиторий закрыт.
+    statement: Репозиторий DP AIM Trainer публичный. Лицензия текущей версии закрытая; права на ранее выпущенные под
+      GPLv3 версии сохраняются.
     allowed_wording:
-      ru: ["код закрыт"]
-      en: ["closed source"]
+      ru:
+      - Репозиторий DP AIM Trainer публичный. Лицензия текущей версии закрытая; права на ранее выпущенные под GPLv3
+        версии сохраняются.
+      en:
+      - The DP AIM Trainer repository is public. The current version has a proprietary licence, and existing GPLv3
+        rights for older versions are preserved.
+    recheck_by: '2027-01-10'
     evidence:
-      - {kind: decision, source: "dpsmpx/AIM_Trainer_pas DECISIONS.md D-91, LICENSE; репозиторий private (список репозиториев GitHub)", ref: "443a3ea", date: 2026-10-25, verification: decision}
+    - kind: platform_page
+      source: dpsmpx/AIM_Trainer_pas видимость репозитория
+      ref: 9de09df30bb1596adc120c5aa5777d826ed80d52
+      date: '2026-12-10'
+      verification: observed
+    - kind: doc
+      source: dpsmpx/AIM_Trainer_pas LICENSE и README.md
+      ref: 9de09df30bb1596adc120c5aa5777d826ed80d52
+      date: '2026-12-10'
+      verification: observed
+
   - id: CLK-WHAT
     subject: dp_clock
     class: FACT
@@ -1077,9 +1137,10 @@ facts:
     allowed_wording:
       ru: ["своё приложение часов для Android: будильники, таймеры, мировые часы, виджеты"]
       en: ["my own Android clock app: alarms, timers, world clock, widgets"]
-    recheck_by: 2026-11-25
+    recheck_by: 2027-01-10
     evidence:
       - {kind: doc, source: "dpsmpx/DP_Clock README.md («Статус»), DECISIONS/D-003-ORIGINAL-IMPLEMENTATION.md", ref: "a1bbb85", date: 2026-10-25, verification: reported}
+      - {kind: doc, source: "dpsmpx/DP_Clock README.md", ref: "52067de9ce64b", date: 2026-12-10, verification: observed}
   - id: CLK-STAGE
     subject: dp_clock
     class: FACT
@@ -1096,16 +1157,29 @@ facts:
     evidence:
       - {kind: doc, source: "dpsmpx/DP_Clock README.md («Статус»), DECISIONS/D-005-DEBUG-BUILDS.md", ref: "a1bbb85", date: 2026-10-25, verification: reported}
   - id: CLK-PRIVATE
-    subject: dp_clock
+    subject: dp-clock
     class: FACT
-    risk: low
+    risk: medium
     public: true
-    statement: Код закрыт — репозиторий закрыт.
+    statement: Репозиторий DP_Clock публичный. Приложение распространяется по GNU GPL версии 3.
     allowed_wording:
-      ru: ["код закрыт"]
-      en: ["closed source"]
+      ru:
+      - Репозиторий DP_Clock публичный. Приложение распространяется по GNU GPL версии 3.
+      en:
+      - The DP_Clock repository is public. The application is distributed under the GNU GPL version 3.
+    recheck_by: '2027-01-10'
     evidence:
-      - {kind: doc, source: "dpsmpx/DP_Clock — репозиторий private (список репозиториев GitHub)", ref: "a1bbb85", date: 2026-10-25, verification: observed}
+    - kind: platform_page
+      source: dpsmpx/DP_Clock видимость репозитория
+      ref: 52067de9ce64b36809ab661894aa6b505dfa2619
+      date: '2026-12-10'
+      verification: observed
+    - kind: doc
+      source: dpsmpx/DP_Clock LICENSE
+      ref: 52067de9ce64b36809ab661894aa6b505dfa2619
+      date: '2026-12-10'
+      verification: observed
+
   - id: TJTM-NOW
     subject: truejointtilemaker
     class: FACT
@@ -1156,3 +1230,258 @@ facts:
       en: ["four more projects with work in October joined the system: AIM Trainer, DP_Clock, True Joint Tile Maker and Andors-Love"]
     evidence:
       - {kind: decision, source: "dpsmpx/SocialMediaImage docs/direction/DECISIONS.md, история 25.10.2026 (опрос автора); dpsmpx/DPvisualisation D-23", ref: "66a2537", date: 2026-10-25, verification: decision}
+
+  # Срез публичных источников проектов на 10 декабря 2026 года.
+  - id: GH-PUBLIC-STAGE
+    subject: galdhold
+    class: FACT
+    risk: medium
+    public: true
+    statement: Готовится первый публичный выпуск для Android и Windows (Steam). Дата выпуска публично не объявлена.
+    allowed_wording:
+      ru:
+      - Готовится первый публичный выпуск для Android и Windows (Steam). Дата выпуска публично не объявлена.
+      en:
+      - The first public release for Android and Windows (Steam) is in preparation. A release date has not been announced
+        publicly.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/Galdhold-public-README README.md, раздел «Статус»
+      ref: c5b34bdd8ed4ad1f128ef33205f002c55ab332b3
+      date: '2026-12-10'
+      verification: observed
+
+  - id: DP-PUBLIC-STAGE
+    subject: dplang
+    class: FACT
+    risk: medium
+    public: true
+    statement: Дорожная карта проекта отмечает завершённый нативный этап v0.2. Текущий этап — v0.3, память и параллелизм.
+      Публичный запуск онлайн-компилятора выключен.
+    allowed_wording:
+      ru:
+      - Дорожная карта проекта отмечает завершённый нативный этап v0.2. Текущий этап — v0.3, память и параллелизм.
+        Публичный запуск онлайн-компилятора выключен.
+      en:
+      - The project roadmap marks the v0.2 native milestone as complete. The current milestone is v0.3, memory and
+        concurrency. The online compiler is not publicly enabled.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/DPlang ROADMAP/ROADMAP.md, v0.2–v0.4
+      ref: 0c40ca0dccca2c2196b76f93661f1084756c1d08
+      date: '2026-12-10'
+      verification: observed
+    - kind: doc
+      source: dpsmpx/DPlang README.md, онлайн-компилятор
+      ref: 0c40ca0dccca2c2196b76f93661f1084756c1d08
+      date: '2026-12-10'
+      verification: observed
+
+  - id: AIM-FEATURES
+    subject: aim-trainer
+    class: FACT
+    risk: medium
+    public: true
+    statement: Тренировки собираются из параметров. Доступны двухмерные и трёхмерные упражнения, статистика, повтор
+      замеров по реплеям и мастер сценариев.
+    allowed_wording:
+      ru:
+      - Тренировки собираются из параметров. Доступны двухмерные и трёхмерные упражнения, статистика, повтор замеров
+        по реплеям и мастер сценариев.
+      en:
+      - Training sessions are built from configurable parameters. Two- and three-dimensional exercises, statistics,
+        replay review and a scenario wizard are available.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/AIM_Trainer_pas README.md, состояние и возможности
+      ref: 9de09df30bb1596adc120c5aa5777d826ed80d52
+      date: '2026-12-10'
+      verification: observed
+
+  - id: AIM-CURRENT
+    subject: aim-trainer
+    class: FACT
+    risk: medium
+    public: true
+    statement: Основная версия на C++20 и SDL3 развивается для Windows и Linux. В основной ветке добавлены текстовый
+      редактор, буфер обмена и раскладка окон конструктора; в документации открыта ручная приёмка на Windows.
+    allowed_wording:
+      ru:
+      - Основная версия на C++20 и SDL3 развивается для Windows и Linux. В основной ветке добавлены текстовый редактор,
+        буфер обмена и раскладка окон конструктора; в документации открыта ручная приёмка на Windows.
+      en:
+      - The C++20 and SDL3 version is under development for Windows and Linux. The main branch includes a text editor,
+        clipboard support and the scenario builder window layout. The documentation lists manual Windows acceptance
+        as pending.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: 'dpsmpx/AIM_Trainer_pas PR #33 и README.md'
+      ref: 9de09df30bb1596adc120c5aa5777d826ed80d52
+      date: '2026-12-10'
+      verification: observed
+
+  - id: CLK-FEATURES
+    subject: dp-clock
+    class: FACT
+    risk: medium
+    public: true
+    statement: Будильники поддерживают сменные графики, исключения и подтверждение пробуждения. Есть таймеры, секундомер,
+      мировые часы, виджеты и свои задачи с напоминаниями.
+    allowed_wording:
+      ru:
+      - Будильники поддерживают сменные графики, исключения и подтверждение пробуждения. Есть таймеры, секундомер,
+        мировые часы, виджеты и свои задачи с напоминаниями.
+      en:
+      - Alarms support rotating schedules, exceptions and wake-up confirmation. The app includes timers, a stopwatch,
+        world clocks, widgets and personal tasks with reminders.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/DP_Clock README.md, реализованные функции
+      ref: 52067de9ce64b36809ab661894aa6b505dfa2619
+      date: '2026-12-10'
+      verification: observed
+
+  - id: CLK-CURRENT
+    subject: dp-clock
+    class: FACT
+    risk: medium
+    public: true
+    statement: На GitHub опубликован Android-выпуск 0.29.1 от 21 ноября 2026 года. В этой версии убрана встроенная
+      загрузка обновлений APK; статус модерации RuStore не подтверждён источником.
+    allowed_wording:
+      ru:
+      - На GitHub опубликован Android-выпуск 0.29.1 от 21 ноября 2026 года. В этой версии убрана встроенная загрузка
+        обновлений APK; статус модерации RuStore не подтверждён источником.
+      en:
+      - Android version 0.29.1 was published on GitHub on 21 November 2026. This release removes built-in APK update
+        downloads. The source does not confirm the RuStore review outcome.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: platform_page
+      source: dpsmpx/DP_Clock GitHub Releases, v0.29.1
+      ref: v0.29.1
+      date: '2026-12-10'
+      verification: observed
+
+  - id: TJTM-DESCRIPTION
+    subject: truejointtilemaker
+    class: FACT
+    risk: medium
+    public: true
+    statement: Редактор пиксельной графики, анимации и карт Andors-Love объединяет работу с тайлом и с локацией в
+      одном окне.
+    allowed_wording:
+      ru:
+      - Редактор пиксельной графики, анимации и карт Andors-Love объединяет работу с тайлом и с локацией в одном окне.
+      en:
+      - The editor combines pixel art and animation with the Andors-Love map editor. Tile and map documents can be
+        edited in the same window.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/TrueJointTileMaker README.md, описание редактора
+      ref: 1ae4eac8bd1592c1f5e861ae94dd8cb9723ea5d0
+      date: '2026-12-10'
+      verification: observed
+
+  - id: TJTM-FEATURES
+    subject: truejointtilemaker
+    class: FACT
+    risk: medium
+    public: true
+    statement: В редакторе есть слои, кадры, индексная палитра, анимация и экспорт листа спрайтов. Редактор карт использует
+      формат локаций Andors-Love.
+    allowed_wording:
+      ru:
+      - В редакторе есть слои, кадры, индексная палитра, анимация и экспорт листа спрайтов. Редактор карт использует
+        формат локаций Andors-Love.
+      en:
+      - The editor includes layers, frames, an indexed palette, animation and sprite-sheet export. The map editor
+        uses the Andors-Love location format.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/TrueJointTileMaker README.md, возможности версии 2.0
+      ref: 1ae4eac8bd1592c1f5e861ae94dd8cb9723ea5d0
+      date: '2026-12-10'
+      verification: observed
+
+  - id: TJTM-CURRENT
+    subject: truejointtilemaker
+    class: FACT
+    risk: medium
+    public: true
+    statement: Перенос на C++ и SDL3 завершён. Выпуск 2.0.2 опубликован 13 ноября 2026 года со сборками для Windows
+      и Linux.
+    allowed_wording:
+      ru:
+      - Перенос на C++ и SDL3 завершён. Выпуск 2.0.2 опубликован 13 ноября 2026 года со сборками для Windows и Linux.
+      en:
+      - The C++ and SDL3 port is complete. Version 2.0.2 was published on 13 November 2026 with Windows and Linux
+        builds.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/TrueJointTileMaker README.md, раздел «Статус»
+      ref: 1ae4eac8bd1592c1f5e861ae94dd8cb9723ea5d0
+      date: '2026-12-10'
+      verification: observed
+    - kind: platform_page
+      source: dpsmpx/TrueJointTileMaker GitHub Releases, v2.0.2
+      ref: v2.0.2
+      date: '2026-12-10'
+      verification: observed
+
+  - id: AL-FEATURES
+    subject: andors-love
+    class: FACT
+    risk: medium
+    public: true
+    statement: В игре есть тайловый мир, пошаговый бой на очках действия, диалоги с квестами, торговцы и снаряжение.
+      Терминальный и графический интерфейсы используют общую логику.
+    allowed_wording:
+      ru:
+      - В игре есть тайловый мир, пошаговый бой на очках действия, диалоги с квестами, торговцы и снаряжение. Терминальный
+        и графический интерфейсы используют общую логику.
+      en:
+      - The game features a tile-based world, action-point combat, quest dialogue, merchants and equipment. The terminal
+        and graphical interfaces share the same game logic.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/Andors-Love README.md, описание игры
+      ref: 0e231a3ce5368cfaa52e443496eb0be1bfaeec3a
+      date: '2026-12-10'
+      verification: observed
+
+  - id: AL-CURRENT
+    subject: andors-love
+    class: FACT
+    risk: medium
+    public: true
+    statement: В репозитории есть графическая и терминальная сборки. Последний опубликованный выпуск на GitHub — v09.09.26;
+      основная ветка обновлялась после выпуска.
+    allowed_wording:
+      ru:
+      - В репозитории есть графическая и терминальная сборки. Последний опубликованный выпуск на GitHub — v09.09.26;
+        основная ветка обновлялась после выпуска.
+      en:
+      - The repository contains graphical and terminal builds. The latest published GitHub release is v09.09.26, and
+        the main branch has been updated since the release.
+    recheck_by: '2027-01-10'
+    evidence:
+    - kind: doc
+      source: dpsmpx/Andors-Love README.md и основная ветка
+      ref: 0e231a3ce5368cfaa52e443496eb0be1bfaeec3a
+      date: '2026-12-10'
+      verification: observed
+    - kind: platform_page
+      source: dpsmpx/Andors-Love GitHub Releases, v09.09.26
+      ref: v09.09.26
+      date: '2026-12-10'
+      verification: observed

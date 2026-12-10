@@ -1,5 +1,7 @@
 # Подключения и выпуск на Android
 
+[Короткая инструкция: сайт, обращения и GitHub](QUICKSTART.md)
+
 Д57: доступы импортирует автор на своём устройстве. APK не содержит
 рабочих токенов, ключей или адреса SSH. GitHub, SSH и метка независимы:
 заполнять только нужные разделы. ИИ в приложении нет.
@@ -19,6 +21,7 @@
     "private_key": "", "passphrase": "", "known_hosts": ""
   },
   "mark_key": "",
+  "site": {"token": ""},
   "credentials": {"CS_PROD_TELEGRAM_BOT_TOKEN": ""},
   "destinations": {
     "tg-devlog": {"status": "active", "account": {"id": ""}, "target": {"id": ""}}

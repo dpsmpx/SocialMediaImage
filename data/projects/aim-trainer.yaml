@@ -9,9 +9,10 @@ brand: author
 order: 3
 page: true
 tagline: AIM-WHAT
-status: AIM-STAGE
+status: AIM-CURRENT
+description: [AIM-WHAT]
+features: [AIM-FEATURES]
 facts:
-  - {label: status, facts: [AIM-STAGE]}
   - {label: code, facts: [AIM-PRIVATE]}
 links: []
 repository: null

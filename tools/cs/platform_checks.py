@@ -205,7 +205,8 @@ def projects_check(repo: Repo | None = None) -> Report:
             r.error(f"{p['_file']}: id {pid} ≠ имени файла")
         if p.get("brand") not in brands:
             r.error(f"{pid}: бренд {p.get('brand')} не описан")
-        ids = [p.get("tagline"), p.get("status")] + [f for row in p.get("facts", []) for f in row["facts"]]
+        ids = ([p.get("tagline"), p.get("status")] + p.get("description", []) + p.get("features", [])
+               + [f for row in p.get("facts", []) for f in row["facts"]])
         for fid in [x for x in ids if x]:
             f = facts.get(fid)
             if f is None:
@@ -243,8 +244,8 @@ def _site_findings(rep, out: Path, r: Report, label: str) -> None:
             target = out / href.lstrip("/")
             if not (target.is_file() or (target / "index.html").is_file()):
                 r.error(f"{label}: {page.relative_to(out)} → {href} — нет такого файла")
-        # Скриптов на сайте нет нигде (Д51): исключений по каталогу нет.
-        for msg in page_a11y(text) + page_csp(text) + page_images(text):
+        activity_script = ("/_site/activity.js",) if (out / "_site/activity.php").is_file() else ()
+        for msg in page_a11y(text) + page_csp(text, activity_script) + page_images(text):
             r.error(f"{label}: {page.relative_to(out)}: {msg}")
     headers = out / ".htaccess" if (out / ".htaccess").is_file() else out / "_headers"
     if not headers.is_file() or "Content-Security-Policy" not in headers.read_text(encoding="utf-8"):
@@ -285,7 +286,7 @@ def page_images(text: str) -> list[str]:
 
 def page_csp(text: str, allow_scripts: tuple = ()) -> list[str]:
     """Страница не нарушает CSP из _headers (П2-12): нет встроенных скриптов, стилей и обработчиков.
-    allow_scripts — свои внешние скрипты, разрешённые CSP каталога (раздел «Экосистема», Д43)."""
+    allow_scripts — перечисленные локальные скрипты сборки."""
     out = []
     for m in re.finditer(r"<script(?![^>]*type=\"application/ld\+json\")[^>]*>(.*?)(?:</script>|$)", text, re.S):
         src = re.search(r'\ssrc="([^"]+)"', m.group(0))
