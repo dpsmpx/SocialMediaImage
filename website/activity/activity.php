@@ -181,6 +181,31 @@ function contact(PDO $db, array $data): string {
     });
 }
 
+function appKey(string $file): bool {
+    $marker = "smi-site-access/v1\n";
+    return !is_link($file) && is_file($file) && filesize($file) === strlen($marker)
+        && file_get_contents($file, false, null, 0, strlen($marker) + 1) === $marker;
+}
+
+function authorAccess(string $directory, array $settings, mixed $authorization): bool {
+    if (!is_string($authorization) || !preg_match('/\ABearer ([a-f0-9]{64})\z/', $authorization, $match)) return false;
+    $legacy = $settings['token'] ?? '';
+    if (is_string($legacy) && hash_equals($legacy, $match[1])) return true;
+    $keys = $directory . '/app-keys';
+    return !is_link($keys) && appKey($keys . '/' . hash('sha256', $match[1]) . '.key');
+}
+
+function mayReceive(string $directory, array $settings): bool {
+    $legacy = $settings['token'] ?? '';
+    if (is_string($legacy) && preg_match('/\A[a-f0-9]{64}\z/', $legacy)) return true;
+    $keys = $directory . '/app-keys';
+    if (!is_dir($keys) || is_link($keys)) return false;
+    foreach (new FilesystemIterator($keys) as $entry) {
+        if (preg_match('/\A[a-f0-9]{64}\.key\z/', $entry->getFilename()) && appKey($entry->getPathname())) return true;
+    }
+    return false;
+}
+
 try {
     $manifest = document(__DIR__ . '/pages.json');
     $pages = $manifest['pages'] ?? [];
@@ -188,7 +213,7 @@ try {
     $operation = $retry ? 'retry' : ($_GET['op'] ?? '');
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     if (!$retry) {
-        if (!in_array($operation, ['stats', 'activity', 'contact', 'inbox', 'report'], true)) response(['error' => 'not_found'], 404);
+        if (!in_array($operation, ['stats', 'activity', 'contact', 'inbox', 'report', 'access'], true)) response(['error' => 'not_found'], 404);
         if ($method !== (in_array($operation, ['activity', 'contact'], true) ? 'POST' : 'GET')) response(['error' => 'method'], 405);
     }
     if (in_array($operation, ['stats', 'activity', 'report'], true) && empty($manifest['analytics'])) response(['error' => 'not_found'], 404);
@@ -197,14 +222,13 @@ try {
     if ($parent === false) throw new RuntimeException('Invalid root');
     $directory = $parent . '/.smi-state';
     if (is_link($directory)) throw new RuntimeException('Invalid storage');
-    $settings = in_array($operation, ['contact', 'inbox', 'report', 'retry'], true) ? document($directory . '/config.json') : [];
-    $secret = $settings['token'] ?? '';
-    $configured = is_string($secret) && preg_match('/\A[a-f0-9]{64}\z/', $secret);
-    if ($operation === 'contact' && !$configured) response(['error' => 'service_unavailable'], 503);
-    if ($operation === 'inbox' || $operation === 'report') {
+    $settings = in_array($operation, ['contact', 'inbox', 'report', 'retry', 'access'], true) ? document($directory . '/config.json') : [];
+    if ($operation === 'contact' && !mayReceive($directory, $settings)) response(['error' => 'service_unavailable'], 503);
+    if (in_array($operation, ['inbox', 'report', 'access'], true)) {
         $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-        if (!$configured || !hash_equals('Bearer ' . $secret, $authorization)) response(['error' => 'unauthorized'], 401);
+        if (!authorAccess($directory, $settings, $authorization)) response(['error' => 'unauthorized'], 401);
     }
+    if ($operation === 'access') response(['connected' => true, 'analytics' => !empty($manifest['analytics']), 'contact' => !empty($manifest['contact'])]);
     $payload = $method === 'POST' ? input($manifest) : [];
     $db = db($directory);
     switch ($operation) {

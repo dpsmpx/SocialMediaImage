@@ -22,6 +22,7 @@ class StudioService : Service() {
     private var access: JSONObject? = null
     private val lifetime = java.util.concurrent.atomic.AtomicBoolean(true)
     @Volatile private var hosting: Hosting? = null
+    @Volatile private var termux: TermuxExchange? = null
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate()
@@ -35,6 +36,7 @@ class StudioService : Service() {
         val payload = intent.getStringExtra("payload") ?: "{}"
         foreground(command == "preview" || preview != null || access != null)
         if (command == "stop") { stopSelf(); return START_NOT_STICKY }
+        if (command == "cancel_termux") { termux?.close(); return START_NOT_STICKY }
         worker.execute {
             try {
                 val data = JSONObject(payload)
@@ -65,8 +67,7 @@ class StudioService : Service() {
                         resultNotification("Результат публикации", message.take(200))
                     }
                     "unlock" -> {
-                        access = AccessVault(this).load()
-                        StudioModel.update { it.copy(connected = true, message = "Доступ разрешён работающей службе; остановка сбросит вход") }
+                        showAccess(AccessVault(this).load(), "Доступ разрешён работающей службе до её остановки")
                     }
                     "import_access" -> {
                         val uri = data.getString("uri").toUri()
@@ -84,14 +85,31 @@ class StudioService : Service() {
                             val imported = JSONObject(bytes.toString(Charsets.UTF_8))
                             require(imported.optString("schema") == "smi-access/v1") { "Нужен профиль smi-access/v1" }
                             AccessVault(this).save(imported)
-                            access = imported
-                            StudioModel.update { it.copy(connected = true, inbox = null, siteReport = null, message = "Профиль импортирован в защищённое хранилище") }
+                            showAccess(imported, "Профиль импортирован в защищённое хранилище")
                         } finally { bytes.fill(0) }
                     }
                     "forget_access" -> {
                         access = null; AccessVault(this).delete()
-                        StudioModel.update { it.copy(connected = false, inbox = null, siteReport = null, message = "Сохранённые доступы удалены") }
+                        StudioModel.update { resetAccess(it).copy(message = "Сохранённые доступы удалены") }
                     }
+                    "prepare_ssh", "enroll_termux" -> {
+                        val profile = editableAccess()
+                        val setup = sshSetup(profile)
+                        if (command == "enroll_termux") {
+                            val verified = TermuxExchange().use { exchange ->
+                                termux = exchange
+                                try {
+                                    try { startService(TermuxIntegration.command(this, exchange, setup.getString("public_key"))) }
+                                    catch (_: RuntimeException) { throw IllegalStateException("Не удалось открыть Termux. Проверьте разрешение на запуск команд") }
+                                    JSONObject(exchange.receive())
+                                } finally { termux = null }
+                            }
+                            verified.text("error").takeIf { it.isNotBlank() }?.let { throw IllegalStateException(it) }
+                            activateSsh(profile, verified, verified.text("mark_key"))
+                        }
+                    }
+                    "confirm_ssh" -> activateSsh(editableAccess(), data)
+                    "register_site_key", "verify_site_key", "revoke_site_key" -> siteKey(command)
                     "site_inbox", "site_report" -> {
                         val profile = access ?: throw IllegalStateException("Разблокируйте подключения")
                         val result = JSONObject(engine.connected(command, data, profile, lifetime))
@@ -238,7 +256,8 @@ class StudioService : Service() {
                 }
                 engine.refresh()
             } catch (e: Exception) {
-                val text = if (e is com.jcraft.jsch.JSchException) "SSH: проверьте сеть, private_key, passphrase и known_hosts. Профиль подключения не выведен в журнал."
+                val text = if (e is android.security.keystore.UserNotAuthenticatedException) "Подтвердите PIN телефона и повторите операцию"
+                    else if (e is com.jcraft.jsch.JSchException) "SSH: проверьте сервер, отпечаток и регистрацию открытого ключа"
                     else if (command in setOf("unlock", "import_access")) "Не удалось открыть доступы. Проверьте профиль и подтвердите PIN телефона снова."
                     else e.message?.substringAfterLast("ValueError: ")?.take(500) ?: "Операция не завершена"
                 StudioModel.update { it.copy(error = text) }
@@ -251,6 +270,110 @@ class StudioService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun editableAccess(): JSONObject {
+        val vault = AccessVault(this)
+        return if (vault.exists()) vault.load() else JSONObject().put("schema", "smi-access/v1")
+    }
+
+    private fun resetAccess(ui: StudioUi) = ui.copy(connected = false, inbox = null, siteReport = null,
+        sshConfigured = false, siteConfigured = false, sitePending = false, siteRevocable = false,
+        enrollmentPublicKey = null)
+
+    private fun showAccess(profile: JSONObject, message: String?) {
+        access = profile
+        val binding = profile.optJSONObject("ssh")?.let(::siteBinding)
+        val site = profile.optJSONObject("site")
+        val pending = profile.optJSONObject("site_enrollment")
+        StudioModel.update { it.copy(connected = true, sshConfigured = binding != null,
+            siteConfigured = !site?.text("token").isNullOrEmpty(), sitePending = pending != null,
+            siteRevocable = binding != null && (site?.text("binding") == binding || pending?.text("binding") == binding),
+            enrollmentPublicKey = profile.optJSONObject("ssh_setup")?.getString("public_key"),
+            inbox = null, siteReport = null, message = message) }
+    }
+
+    private fun persistAccess(profile: JSONObject, message: String? = null) {
+        check(lifetime.get()) { "Служба остановлена" }
+        AccessVault(this).save(profile)
+        showAccess(profile, message)
+    }
+
+    private fun sshSetup(profile: JSONObject): JSONObject = profile.optJSONObject("ssh_setup")?.also {
+        showAccess(profile, null)
+    } ?: run {
+        val key = newEnrollmentKey()
+        val setup = JSONObject().put("private_key", key.privateKey).put("public_key", key.publicKey)
+        profile.put("ssh_setup", setup)
+        persistAccess(profile)
+        setup
+    }
+
+    private fun activateSsh(profile: JSONObject, input: JSONObject, markKey: String = "") {
+        check(!File(engine.root, "private/sftp-journal.properties").exists()) { "Сначала восстановите незавершённую выкладку с прежним профилем" }
+        val setup = profile.optJSONObject("ssh_setup") ?: throw IllegalStateException("Сначала создайте открытый ключ приложения")
+        val host = input.text("host").trim()
+        val user = input.text("user").trim()
+        val port = input.optInt("port", -1)
+        require(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,252}").matches(host) &&
+            Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}").matches(user) && port in 1..65535) { "Проверьте сервер, логин и порт SSH" }
+        val known = input.text("known_hosts")
+        val fingerprint = input.text("fingerprint").trim()
+        val root = input.text("root").trim().trimEnd('/')
+        if (markKey.isNotEmpty()) require(Regex("[a-f0-9]{64}").matches(markKey)) { "Ключ метки сайта имеет неверный формат" }
+        val config = SshSettings(host, port, user, root, setup.getString("private_key"), "", known, fingerprint)
+        val hostKey = withHosting(config) { it.verifyConnection() }
+        val ssh = JSONObject().put("host", host).put("port", port).put("user", user)
+            .put("root", root).put("known_hosts", hostKey).put("private_key", config.privateKey)
+        profile.put("ssh", ssh).remove("ssh_setup")
+        if (markKey.isNotEmpty()) profile.put("mark_key", markKey)
+        persistAccess(profile, "SSH проверен. Хостинг подключён")
+        StudioModel.update { it.copy(releasePlan = null) }
+    }
+
+    private fun siteKey(command: String) {
+        val profile = editableAccess()
+        val ssh = profile.optJSONObject("ssh") ?: throw IllegalStateException("Сначала подключите хостинг по SSH")
+        val binding = siteBinding(ssh)
+        val active = profile.optJSONObject("site")
+        val pending = profile.optJSONObject("site_enrollment")?.takeIf { it.text("binding") == binding }
+        if (command == "revoke_site_key") {
+            val own = active?.takeIf { it.text("binding") == binding }
+            require(own != null || pending != null) { "Для этого хостинга нет ключа, созданного приложением" }
+            withHosting(settings(ssh)) { host ->
+                setOfNotNull(own?.text("token"), pending?.text("token")).forEach(host::revokeSiteKey)
+            }
+            if (own != null) profile.remove("site")
+            if (pending != null) profile.remove("site_enrollment")
+            persistAccess(profile, "Ключ приложения отозван на сайте")
+            return
+        }
+        val key = if (command == "register_site_key") {
+            val selected = pending ?: active?.takeIf { it.text("binding") == binding }
+                ?: JSONObject().put("token", randomSiteKey()).put("binding", binding)
+            profile.put("site_enrollment", selected)
+            persistAccess(profile)
+            withHosting(settings(ssh)) { it.registerSiteKey(selected.getString("token")) }
+            selected
+        } else pending ?: active ?: throw IllegalStateException("Сначала создайте доступ к сайту")
+        val candidate = JSONObject().put("site", key)
+        try {
+            engine.connected("site_probe", JSONObject(), candidate, lifetime)
+        } catch (e: Exception) {
+            if (command == "register_site_key") {
+                StudioModel.update { it.copy(message = "Ключ зарегистрирован на хостинге. После выкладки нажмите «Проверить доступ к сайту»") }
+            }
+            throw e
+        }
+        profile.put("site", key)
+        if (pending != null || command == "register_site_key") profile.remove("site_enrollment")
+        persistAccess(profile, "Сайт подтвердил ключ HTTPS")
+    }
+
+    private fun <T> withHosting(config: SshSettings, action: (Hosting) -> T): T {
+        val client = Hosting(config)
+        hosting = client
+        return try { client.use(action) } finally { hosting = null }
+    }
+
     private fun postDetail(data: JSONObject): JSONObject {
         val profile = access
         return if (profile == null) engine.call("post_detail", data) else JSONObject(engine.connected("post_detail", data, profile, lifetime))
@@ -261,6 +384,8 @@ class StudioService : Service() {
         val raw = listOf(config.optString("host"), config.optInt("port", 22).toString(), config.optString("user"), config.optString("root"), config.optString("known_hosts")).joinToString("\n")
         return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
     }
+    private fun siteBinding(config: JSONObject): String = digestHex(listOf(config.text("host"),
+        config.optInt("port", 22).toString(), config.text("user"), config.text("root")).joinToString("\n"))
     private fun JSONObject.toMap(): Map<String, String> = keys().asSequence().associateWith { getString(it) }
     private fun foreground(keep: Boolean) {
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -280,9 +405,10 @@ class StudioService : Service() {
     }
     override fun onDestroy() {
         lifetime.set(false); access = null; hosting?.close(); hosting = null
+        termux?.close(); termux = null
         preview?.close(); preview = null
         worker.shutdownNow()
-        StudioModel.update { it.copy(busy = false, preview = null, connected = false, inbox = null, siteReport = null) }
+        StudioModel.update { resetAccess(it).copy(busy = false, preview = null) }
         super.onDestroy()
     }
 }

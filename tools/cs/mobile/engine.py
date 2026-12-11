@@ -494,10 +494,11 @@ def connected(root: str, trusted: str, command: str, payload: str, access: str, 
     from .github import GitHub, Sync, collect
     studio, data, profile = Studio(root, trusted), json.loads(payload), json.loads(access)
     with LOCK, bound(studio.workspace, studio.trusted):
-        if command in {"site_inbox", "site_report"}:
+        if command in {"site_inbox", "site_report", "site_probe"}:
             from ..core.repo import Repo
             from .site_access import read
-            result = read(Repo(studio.workspace).canonical_base(), profile, command.removeprefix("site_"), data)
+            operation = "access" if command == "site_probe" else command.removeprefix("site_")
+            result = read(Repo(studio.workspace).canonical_base(), profile, operation, data)
             return json.dumps(result, ensure_ascii=False)
         if command in {"import_marked", "publish_candidate"}:
             from .release import action

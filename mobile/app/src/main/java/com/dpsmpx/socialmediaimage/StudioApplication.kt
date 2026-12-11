@@ -43,6 +43,11 @@ data class StudioUi(
     val publications: JSONArray = JSONArray(),
     val inbox: JSONObject? = null,
     val siteReport: JSONObject? = null,
+    val sshConfigured: Boolean = false,
+    val siteConfigured: Boolean = false,
+    val sitePending: Boolean = false,
+    val siteRevocable: Boolean = false,
+    val enrollmentPublicKey: String? = null,
 )
 
 /** Только UI-снимки; доступы не входят в состояние Compose, Intent, Bundle или savedState. */
