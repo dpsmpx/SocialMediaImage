@@ -48,12 +48,18 @@ data class StudioUi(
     val sitePending: Boolean = false,
     val siteRevocable: Boolean = false,
     val enrollmentPublicKey: String? = null,
+    val begetConfigured: Boolean = false,
+    val begetReport: JSONObject? = null,
+    val liveSite: JSONObject? = null,
 )
 
-/** Только UI-снимки; доступы не входят в состояние Compose, Intent, Bundle или savedState. */
+internal class BegetLogin(val login: String, val password: String)
+
+/** Снимки UI не содержат доступов, временные данные передаются службе в памяти. */
 object StudioModel {
     private lateinit var app: Application
     private val main = Handler(Looper.getMainLooper())
+    private val pendingBeget = java.util.concurrent.atomic.AtomicReference<BegetLogin?>()
     var ui by mutableStateOf(StudioUi())
         private set
     fun init(application: Application) { app = application }
@@ -70,6 +76,15 @@ object StudioModel {
     }
     fun clearExport() { ui = ui.copy(export = null) }
     fun consumePreview() { ui = ui.copy(preview = null) }
+
+    internal fun connectBeget(input: BegetLogin) {
+        if (ui.busy) return
+        pendingBeget.set(input)
+        job("connect_beget", title = "Подключение API Beget")
+        if (!ui.busy) pendingBeget.set(null)
+    }
+
+    internal fun takeBegetLogin(): BegetLogin? = pendingBeget.getAndSet(null)
 }
 
 /** CPython загружается только рабочим потоком. Импортированный код не добавляется в sys.path. */

@@ -2,7 +2,6 @@ package com.dpsmpx.socialmediaimage
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import org.json.JSONObject
 
 @Composable
@@ -45,12 +43,7 @@ internal fun SshEnrollmentDialog(publicKey: String, busy: Boolean, error: String
                 TextButton(onClick = {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Открытый ключ SSH", publicKey))
                 }) { Text("Копировать открытый ключ") }
-                TextButton(onClick = {
-                    try { context.startActivity(Intent(Intent.ACTION_VIEW, "https://cp.beget.com/".toUri())) }
-                    catch (_: android.content.ActivityNotFoundException) {
-                        StudioModel.update { it.copy(error = "Откройте cp.beget.com в браузере") }
-                    }
-                }) { Text("Открыть панель Beget") }
+                TextButton(onClick = { openOfficialBeget(context) }) { Text("Открыть панель Beget") }
                 OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), label = { Text("SSH-сервер") }, singleLine = true)
                 OutlinedTextField(port, { port = it }, Modifier.fillMaxWidth(), label = { Text("Порт SSH") }, singleLine = true)
                 OutlinedTextField(login, { login = it }, Modifier.fillMaxWidth(), label = { Text("Логин SSH") }, singleLine = true)

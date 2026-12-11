@@ -475,6 +475,9 @@ class Studio:
             if command == "import": return self.import_package(data["archive"])
             if command == "confirm_release": return self.confirm_release(data["id"], data["proof"])
             if command == "preview_info": return self.preview_info(data["id"])
+            if command == "live_site":
+                from .beget import public_report
+                return public_report()
             if command == "adopt_download": return self.adopt_download(data["folder"], data["proof"])
             if command == "sources":
                 p = self.root / "private/repository-observations.json"
@@ -494,6 +497,9 @@ def connected(root: str, trusted: str, command: str, payload: str, access: str, 
     from .github import GitHub, Sync, collect
     studio, data, profile = Studio(root, trusted), json.loads(payload), json.loads(access)
     with LOCK, bound(studio.workspace, studio.trusted):
+        if command == "beget_report":
+            from .beget import report
+            return json.dumps(report(profile), ensure_ascii=False)
         if command in {"site_inbox", "site_report", "site_probe"}:
             from ..core.repo import Repo
             from .site_access import read
