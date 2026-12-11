@@ -5,8 +5,45 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
 
 class HostingIntegrationTest {
+    @Test fun generatedKeyUsesPinnedServerAndRegistersRevocableSiteAccess() {
+        val location = System.getenv("SMI_SFTP_FIXTURE")
+        assumeTrue(location != null)
+        val fixture = File(location!!)
+        val root = File(fixture, "enrolled-site/public_html").apply { mkdirs() }
+        val state = File(root.parentFile, ".smi-state").apply { mkdirs() }
+        Files.setPosixFilePermissions(state.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
+        val config = File(state, "config.json").apply { writeText("""{"telegram_chat_id":"123"}""") }
+        val key = newEnrollmentKey()
+        val authorized = File(fixture, "ssh-home/.ssh/authorized_keys")
+        authorized.appendText("\n${key.publicKey}\n")
+        val hostBlob = Base64.getDecoder().decode(File(fixture, "host.pub").readText().split(' ')[1])
+        val fingerprint = "SHA256:" + Base64.getEncoder().withoutPadding()
+            .encodeToString(MessageDigest.getInstance("SHA-256").digest(hostBlob))
+        val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(),
+            System.getProperty("user.name"), root.canonicalPath, key.privateKey, "", "", fingerprint)
+        val token = randomSiteKey()
+        Hosting(settings.copy(fingerprint = "SHA256:" + "A".repeat(43))).use { client ->
+            assertThrows(com.jcraft.jsch.JSchException::class.java) { client.verifyConnection() }
+        }
+        val known = Hosting(settings).use { it.verifyConnection() }
+        assertTrue(known.contains(" ssh-ed25519 "))
+        Hosting(settings.copy(knownHosts = known, fingerprint = "")).use { client ->
+            client.registerSiteKey(token)
+            client.registerSiteKey(token)
+            val file = File(state, "app-keys/${digestHex(token)}.key")
+            assertEquals("smi-site-access/v1\n", file.readText())
+            assertEquals("""{"telegram_chat_id":"123"}""", config.readText())
+            assertFalse(File(root, ".smi-state").exists())
+            client.revokeSiteKey(token)
+            client.revokeSiteKey(token)
+            assertFalse(file.exists())
+        }
+    }
+
     @Test fun realSftpPreservesCertificateFilesRecoversAndRejectsChangedServer() {
         val location = System.getenv("SMI_SFTP_FIXTURE")
         assumeTrue("Нужна локальная SSH-фикстура; личные серверы не используются", location != null)

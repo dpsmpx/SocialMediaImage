@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -55,6 +57,8 @@ private fun StudioScreen() {
     var reconcile by remember { mutableStateOf<JSONObject?>(null) }
     var reconcileUrl by remember { mutableStateOf("") }
     var help by remember { mutableStateOf(false) }
+    var manualConnection by remember { mutableStateOf(false) }
+    var revokeSite by remember { mutableStateOf(false) }
     var siteView by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ui.connected) { if (!ui.connected) siteView = null }
     var exportFile by remember { mutableStateOf<File?>(null) }
@@ -66,25 +70,40 @@ private fun StudioScreen() {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) StudioModel.job("import", JSONObject().put("uri", uri.toString()), "Импорт проекта")
     }
-    var pendingAccess by remember { mutableStateOf<String?>(null) }
+    var pendingAccess by remember { mutableStateOf<Triple<String, JSONObject, String>?>(null) }
     val authenticate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val request = pendingAccess
+        pendingAccess = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val uri = pendingAccess
-            pendingAccess = null
-            if (uri == null) StudioModel.job("unlock", title = "Разблокировка подключений")
-            else StudioModel.job("import_access", JSONObject().put("uri", uri), "Импорт подключений")
-        } else pendingAccess = null
+            request?.let { (command, data, title) -> StudioModel.job(command, data, title) }
+        }
     }
     @Suppress("DEPRECATION") // Системный PIN/биометрия для временного доступа ключа Keystore, API 30+.
-    fun authorize(uri: String? = null) {
-        pendingAccess = uri
+    fun authorize(command: String = "unlock", data: JSONObject = JSONObject(), title: String = "Разблокировка подключений") {
         val manager = context.getSystemService(KeyguardManager::class.java)
         val intent = manager.createConfirmDeviceCredentialIntent("Подключения SocialMediaImage", "Доступ сохранится в памяти службы до её остановки")
         if (intent == null) StudioModel.update { it.copy(error = "Установите PIN или пароль блокировки телефона") }
-        else authenticate.launch(intent)
+        else {
+            pendingAccess = Triple(command, data, title)
+            authenticate.launch(intent)
+        }
+    }
+    val termuxAction = "Подключение через Termux"
+    val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) authorize("enroll_termux", title = termuxAction)
+        else StudioModel.update { it.copy(error = "Разрешите SocialMediaImage запуск команд Termux в настройках Android") }
+    }
+    fun launchTermuxSetup() {
+        when {
+            context.packageManager.getLaunchIntentForPackage(TermuxIntegration.PACKAGE) == null ->
+                StudioModel.update { it.copy(error = "Установите Termux с поддержкой RUN_COMMAND") }
+            ContextCompat.checkSelfPermission(context, TermuxIntegration.PERMISSION) != PackageManager.PERMISSION_GRANTED ->
+                termuxPermission.launch(TermuxIntegration.PERMISSION)
+            else -> authorize("enroll_termux", title = termuxAction)
+        }
     }
     val accessImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) authorize(uri.toString())
+        if (uri != null) authorize("import_access", JSONObject().put("uri", uri.toString()), "Импорт подключений")
     }
     val markedImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) StudioModel.job("import_marked", JSONObject().put("uri", uri.toString()), "Проверка пакета с меткой")
@@ -209,6 +228,35 @@ private fun StudioScreen() {
                     OutlinedButton(enabled = !ui.busy, onClick = { accessImport.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Импортировать подключения") }
                     if (!ui.connected) Button(enabled = !ui.busy, onClick = { authorize() }) { Text("Разблокировать подключения") }
                     OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("forget_access", title = "Удаление доступов") }) { Text("Удалить сохранённые доступы") }
+                    Text("Сайт и Termux", style = MaterialTheme.typography.titleLarge)
+                    if (ui.sshConfigured) Text("SSH-профиль хостинга сохранён")
+                    Button(enabled = ready, onClick = { launchTermuxSetup() }) { Text("Найти подключение в Termux") }
+                    if (ui.busy && ui.action == termuxAction) {
+                        Text("Подтвердите добавление ключа в открывшемся Termux. Если окно не открылось, проверьте уведомления Termux.")
+                        TextButton(onClick = {
+                            context.startService(Intent(context, StudioService::class.java).putExtra("command", "cancel_termux"))
+                        }) { Text("Отменить подключение") }
+                    }
+                    Text("Для запуска команд включите allow-external-apps в Termux и разрешите доступ в Android.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(enabled = ready, onClick = {
+                        manualConnection = true
+                        authorize("prepare_ssh", title = "Подготовка открытого ключа SSH")
+                    }) { Text("Настроить новый SSH-доступ") }
+                    if (ui.sshConfigured) {
+                        val siteStatus = when {
+                            ui.sitePending -> "Ключ сайта ожидает проверки по HTTPS"
+                            ui.siteConfigured -> "Доступ к обращениям и статистике сохранён"
+                            else -> "Для обращений и статистики можно создать отдельный ключ HTTPS"
+                        }
+                        Text(siteStatus)
+                        OutlinedButton(enabled = ready, onClick = { authorize("register_site_key", title = "Регистрация ключа сайта") }) {
+                            Text(if (ui.sitePending || ui.siteRevocable) "Повторить регистрацию ключа сайта" else "Создать доступ к сайту")
+                        }
+                        if (ui.sitePending || ui.siteConfigured) TextButton(enabled = ready, onClick = {
+                            authorize("verify_site_key", title = "Проверка HTTPS-доступа")
+                        }) { Text("Проверить доступ к сайту") }
+                        if (ui.siteRevocable) TextButton(enabled = ready, onClick = { revokeSite = true }) { Text("Отозвать ключ сайта") }
+                    }
                     Text("GitHub", style = MaterialTheme.typography.titleLarge)
                     Text("Получение сохраняет конфликтующие копии. Отправка создаёт черновой PR; после просмотра подтвердите слияние на GitHub.")
                     OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_preview", title = "Сравнение локальной копии и GitHub") }) { Text("Сравнить с GitHub") }
@@ -231,11 +279,29 @@ private fun StudioScreen() {
             }
         }
     }
+    LaunchedEffect(ui.sshConfigured, ui.enrollmentPublicKey) {
+        if (ui.sshConfigured && ui.enrollmentPublicKey == null) manualConnection = false
+    }
+    if (manualConnection) ui.enrollmentPublicKey?.let { key ->
+        SshEnrollmentDialog(key, ui.busy, ui.error, { manualConnection = false }) {
+            authorize("confirm_ssh", it, "Проверка нового SSH-подключения")
+        }
+    }
+    if (revokeSite) AlertDialog(
+        onDismissRequest = { revokeSite = false },
+        title = { Text("Отозвать ключ сайта?") },
+        text = { Text("Доступ этого приложения к статистике и обращениям будет отозван на сервере.") },
+        confirmButton = { TextButton(onClick = {
+            revokeSite = false
+            authorize("revoke_site_key", title = "Отзыв ключа сайта")
+        }) { Text("Отозвать") } },
+        dismissButton = { TextButton(onClick = { revokeSite = false }) { Text("Отмена") } },
+    )
     if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Подключение и выпуск") }, confirmButton = { TextButton(onClick = { help = false }) { Text("Понятно") } },
         text = { SelectionContainer { Text("""Импортируйте JSON smi-access/v1. Все разделы необязательны; заполните нужные:
 {"schema":"smi-access/v1","github":{"repository":"dpsmpx/SocialMediaImage","token":""},"ssh":{"host":"","port":22,"user":"","root":"/home/account/site/public_html","private_key":"","passphrase":"","known_hosts":""},"mark_key":"","site":{"token":""},"credentials":{"CS_PROD_TELEGRAM_BOT_TOKEN":""},"destinations":{"tg-devlog":{"status":"active","account":{"id":""},"target":{"id":""}}}}
 
-Ключ SSH и known_hosts импортируйте из своих файлов Termux; приложение не принимает неизвестный ключ сервера автоматически. mark_key — 64 hex-знака существующего ключа метки. Профиль шифруется Keystore, требует PIN и не выдаётся файловым менеджерам.
+Можно подключиться через «Сайт и Termux». Для ручного импорта возьмите ключ и known_hosts из своих файлов Termux. mark_key — 64 hex-знака существующего ключа метки. Профиль шифруется Keystore, требует PIN и не выдаётся файловым менеджерам.
 
 Выпуск: соберите production → экспортируйте пакет метки → распакуйте в домашней папке Termux → python run-termux.py → импортируйте marked ZIP → откройте в браузере → сравните с хостингом → подтвердите точный выпуск.
 

@@ -22,7 +22,8 @@ def read(base, profile, operation, filters):
     if expected.scheme != 'https' or expected.hostname != 'dpsmpx.com':
         raise ValueError('Ключ чтения сайта используется для https://dpsmpx.com')
     params = {'op': operation}
-    for key in ('before',) if operation == 'inbox' else ('page', 'visitor'):
+    keys = {'inbox': ('before',), 'report': ('page', 'visitor'), 'access': ()}[operation]
+    for key in keys:
         if filters.get(key):
             params[key] = filters[key]
     url = f'https://dpsmpx.com/_site/activity.php?{urlencode(params)}'
@@ -46,6 +47,8 @@ def read(base, profile, operation, filters):
         result = json.loads(raw)
     except (UnicodeError, ValueError):
         raise ValueError('Сайт вернул повреждённый ответ') from None
+    if operation == 'access' and isinstance(result, dict) and result.get('connected') is True:
+        return result
     field = 'messages' if operation == 'inbox' else 'hours' if 'page' in params else 'pages'
     if not isinstance(result, dict) or not isinstance(result.get(field), list):
         raise ValueError('Сайт вернул неожиданный формат ответа')

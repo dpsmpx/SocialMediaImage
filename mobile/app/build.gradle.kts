@@ -11,7 +11,7 @@ android {
         applicationId = "com.dpsmpx.socialmediaimage"
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = rootProject.version.toString()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -51,12 +51,18 @@ val prepareProject = tasks.register<Exec>("prepareProject") {
     outputs.dir(output)
     commandLine("python3", rootProject.file("mobile/tools/package_project.py"), rootProject.projectDir, output.get().asFile)
 }
+val termuxAssets = layout.buildDirectory.dir("generated/termux-assets")
+val prepareTermux = tasks.register<Sync>("prepareTermux") {
+    from(rootProject.file("tools/termux/smi-enroll.py"))
+    into(termuxAssets)
+}
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addStaticSourceDirectory(layout.buildDirectory.dir("generated/project-assets").get().asFile.path)
+    variant.sources.assets?.addStaticSourceDirectory(termuxAssets.get().asFile.path)
 }
-tasks.named("preBuild") { dependsOn(prepareEngine, prepareProject) }
+tasks.named("preBuild") { dependsOn(prepareEngine, prepareProject, prepareTermux) }
 tasks.matching { it.name.endsWith("PythonSources") }.configureEach { dependsOn(prepareEngine) }
-tasks.matching { it.name.contains("lint", ignoreCase = true) || it.name.endsWith("Assets") && it.name != prepareProject.name }.configureEach { dependsOn(prepareProject) }
+tasks.matching { it.name.contains("lint", ignoreCase = true) || it.name.endsWith("Assets") && it.name != prepareProject.name }.configureEach { dependsOn(prepareProject, prepareTermux) }
 
 dependencies {
     implementation(platform(libs.compose.bom))

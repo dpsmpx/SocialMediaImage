@@ -1,5 +1,6 @@
 """Интеграция сборки Beget, PHP, SQLite и закрытых отчётов."""
 import json
+import hashlib
 import os
 import secrets
 import shutil
@@ -58,7 +59,7 @@ class SiteActivity(unittest.TestCase):
                 time.sleep(0.05)
         raise RuntimeError('PHP-сервер не запустился')
 
-    def call(self, operation, *, params=None, payload=None, authenticated=False, origin=None):
+    def call(self, operation, *, params=None, payload=None, authenticated=False, origin=None, app_key=None):
         query = urlencode({'op': operation, **(params or {})})
         headers = {}
         raw = None
@@ -67,9 +68,37 @@ class SiteActivity(unittest.TestCase):
             raw = json.dumps(payload).encode('utf-8')
         if authenticated:
             headers['Authorization'] = f'Bearer {self.token}'
+        if app_key is not None:
+            headers['Authorization'] = f'Bearer {app_key}'
         request = Request(self.origin + '/_site/activity.php?' + query, data=raw, headers=headers)
         with urlopen(request, timeout=5) as response:
             return response.status, json.load(response)
+
+    def test_device_site_key_works_without_legacy_config_and_can_be_revoked(self):
+        config = self.state / 'config.json'
+        original = config.read_bytes()
+        self.addCleanup(config.write_bytes, original)
+        config.unlink()
+        token = secrets.token_hex(32)
+        keys = self.state / 'app-keys'
+        keys.mkdir()
+        self.addCleanup(shutil.rmtree, keys)
+        key_file = keys / (hashlib.sha256(token.encode()).hexdigest() + '.key')
+        with self.assertRaises(HTTPError) as unavailable:
+            self.call('contact', payload={})
+        self.assertEqual(unavailable.exception.code, 503)
+        key_file.write_text('smi-site-access/v1\n', encoding='ascii')
+        self.assertEqual(self.call('access', app_key=token), (200, {'connected': True, 'analytics': True, 'contact': True}))
+        self.assertEqual(self.call('inbox', app_key=token)[0], 200)
+        with self.assertRaises(HTTPError) as invalid:
+            self.call('contact', payload={})
+        self.assertEqual(invalid.exception.code, 400)
+        key_file.unlink()
+        with self.assertRaises(HTTPError) as revoked:
+            self.call('access', app_key=token)
+        self.assertEqual(revoked.exception.code, 401)
+        config.write_bytes(original)
+        self.assertEqual(self.call('access', authenticated=True)[0], 200)
 
     def test_activity_counts_browser_once_with_idempotent_page_totals(self):
         visitor = secrets.token_hex(16)

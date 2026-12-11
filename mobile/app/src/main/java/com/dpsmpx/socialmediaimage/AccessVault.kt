@@ -15,6 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 /** На диске только шифротекст Keystore, не попадающий в SAF, backup и экспорт. */
 class AccessVault(context: Context) {
     private val target = AtomicFile(File(context.filesDir, "studio/private/access.vault"))
+    fun exists(): Boolean = target.baseFile.isFile
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }

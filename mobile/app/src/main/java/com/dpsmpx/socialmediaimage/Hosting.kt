@@ -10,7 +10,7 @@ import java.util.UUID
 
 /** SFTP с обязательным known_hosts; секреты принадлежат только живой службе. */
 data class SshSettings(val host: String, val port: Int, val user: String, val root: String,
-    val privateKey: String, val passphrase: String, val knownHosts: String)
+    val privateKey: String, val passphrase: String, val knownHosts: String, val fingerprint: String = "")
 
 class Hosting(private val profile: SshSettings) : AutoCloseable {
     @Volatile private var closed = false
@@ -24,14 +24,13 @@ class Hosting(private val profile: SshSettings) : AutoCloseable {
     private fun connect(): ChannelSftp {
         check(!closed) { "Служба остановлена; войдите снова" }
         channel?.takeIf { it.isConnected }?.let { return it }
-        // Android не использует Multi-Release Java15-классы из JAR; лёгкий BC не заменяет системный provider.
-        JSch.setConfig("signature.ed25519", "com.jcraft.jsch.bc.SignatureEd25519")
-        JSch.setConfig("signature.ed448", "com.jcraft.jsch.bc.SignatureEd448")
-        JSch.setConfig("keypairgen.eddsa", "com.jcraft.jsch.bc.KeyPairGenEdDSA")
-        val known = profile.knownHosts
-        require(known.isNotBlank()) { "Импортируйте known_hosts из Termux; неизвестному SSH-серверу ключ не передаётся" }
+        configureSsh()
         val jsch = JSch()
-        jsch.setKnownHosts(known.byteInputStream())
+        if (profile.fingerprint.isNotBlank()) jsch.hostKeyRepository = PinnedHostKey(profile.fingerprint)
+        else {
+            require(profile.knownHosts.isNotBlank()) { "Требуется проверенный ключ сервера из known_hosts" }
+            jsch.setKnownHosts(profile.knownHosts.byteInputStream())
+        }
         val identity = profile.privateKey.toByteArray()
         val pass = profile.passphrase.toByteArray()
         try { jsch.addIdentity("imported", identity, null, pass.takeIf { it.isNotEmpty() }) }
@@ -155,6 +154,62 @@ class Hosting(private val profile: SshSettings) : AutoCloseable {
     }
     private fun exists(sftp: ChannelSftp, path: String): Boolean = try { sftp.lstat(path); true }
         catch (e: com.jcraft.jsch.SftpException) { if (e.id == ChannelSftp.SSH_FX_NO_SUCH_FILE) false else throw e }
+
+    fun verifyConnection(): String {
+        connect()
+        val key = requireNotNull(session?.hostKey)
+        val name = if (profile.port == 22) profile.host else "[${profile.host}]:${profile.port}"
+        return "$name ${key.type} ${key.key}\n"
+    }
+
+    fun registerSiteKey(token: String) {
+        val sftp = connect()
+        val directory = root.substringBeforeLast('/') + "/.smi-state"
+        val keys = "$directory/app-keys"
+        for (path in listOf(directory, keys)) {
+            if (!exists(sftp, path)) {
+                val created = try { sftp.mkdir(path); true }
+                catch (e: com.jcraft.jsch.SftpException) { if (!exists(sftp, path)) throw e else false }
+                if (created) sftp.chmod(448, path)
+            }
+            val info = sftp.lstat(path)
+            require(info.isDir && !info.isLink && sftp.realpath(path) == path) { "Папка авторизации сайта недоступна" }
+            require((info.permissions and 63) == 0) { "Установите права 700 на приватные папки .smi-state и app-keys" }
+        }
+        val destination = siteKeyPath(keys, token)
+        val value = "smi-site-access/v1\n".toByteArray(Charsets.US_ASCII)
+        if (exists(sftp, destination)) {
+            val info = sftp.lstat(destination)
+            require(info.isReg && !info.isLink && info.size == value.size.toLong() && sftp.get(destination).use {
+                val received = ByteArray(value.size)
+                java.io.DataInputStream(it).readFully(received)
+                received.contentEquals(value) && it.read() == -1
+            }) { "Запись ключа сайта повреждена" }
+            return
+        }
+        val temp = "$keys/.pending-${UUID.randomUUID()}"
+        try {
+            value.inputStream().use { sftp.put(it, temp) }
+            sftp.chmod(384, temp)
+            sftp.rename(temp, destination)
+        } finally {
+            if (exists(sftp, temp)) sftp.rm(temp)
+        }
+    }
+
+    fun revokeSiteKey(token: String) {
+        val sftp = connect()
+        val directory = root.substringBeforeLast('/') + "/.smi-state/app-keys"
+        if (!exists(sftp, directory)) return
+        require(sftp.realpath(directory) == directory && sftp.lstat(directory).isDir) { "Папка авторизации сайта недоступна" }
+        val path = siteKeyPath(directory, token)
+        if (exists(sftp, path)) sftp.rm(path)
+    }
+
+    private fun siteKeyPath(directory: String, token: String): String {
+        require(Regex("[a-f0-9]{64}").matches(token)) { "Неверный ключ сайта" }
+        return "$directory/${digestHex(token)}.key"
+    }
     private fun writeJournal(file: File, values: Properties) {
         file.parentFile!!.mkdirs()
         val temp = File(file.parentFile, file.name + ".tmp")
