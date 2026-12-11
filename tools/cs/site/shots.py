@@ -37,7 +37,7 @@ from ..core.repo import Repo
 from .build import SiteBuild
 from .serve import server
 
-WIDTHS = (390, 1280)
+WIDTHS = (320, 390, 1280)
 THEMES = ("dark", "light")
 MOBILE_MAX = 480
 SCRIPT = ROOT / "tools" / "render" / "site_shots.js"
@@ -127,7 +127,8 @@ def findings(results: list[dict], expect_404: set[str] = frozenset({"/404.html",
 
 def check(repo: Repo | None = None, out: Path | None = None) -> Report:
     repo = repo or Repo()
-    r = Report("siteshots — страницы сайта в браузере: 390 и 1280 px, тёмная и светлая темы (П2-17, Д49)")
+    widths = ", ".join(map(str, WIDTHS))
+    r = Report(f"siteshots — страницы сайта в браузере: {widths} px, тёмная и светлая темы (П2-17, Д49)")
     why = available()
     if why:
         (r.note if "CS_SKIP_RENDER" in why else r.warn)(why)
@@ -145,5 +146,5 @@ def check(repo: Repo | None = None, out: Path | None = None) -> Report:
             r.warn(f"снимки не сняты: {e}")
             return r
     r.add(findings(results))
-    r.note(f"страниц {len(pages)} × ширины {', '.join(map(str, WIDTHS))} × темы {', '.join(THEMES)}; снимки — {out.relative_to(repo.root) if out.is_relative_to(repo.root) else out}")
+    r.note(f"страниц {len(pages)} × ширины {widths} × темы {', '.join(THEMES)}; снимки — {out.relative_to(repo.root) if out.is_relative_to(repo.root) else out}")
     return r

@@ -126,13 +126,13 @@ class Figures(unittest.TestCase):
         act, _ = render(self.p, "activity", "ru")
         self.assertIn("управление, синхронизация и поддерживающий слой", act)
         heat, _ = render(self.p, "repos", "ru")
-        self.assertIn(f"Управление, синхронизация и поддерживающий слой · {len(self.p.listed(self.p.supporting()))}", heat)
+        self.assertIn(f"Управление, синхронизация и поддержка · {len(self.p.listed(self.p.supporting()))}", heat)
         snap, _ = render(self.p, "snapshot", "ru")
         for k in self.p.supporting():
             self.assertIn(self.p.specs[k]["name"], snap)
         # ядро — сверху, управление, синхронизация и поддерживающий слой — отдельной частью таблицы под ним
         core_end = max(snap.index(self.p.specs[k]["name"]) for k in self.p.listed(self.p.core()))
-        self.assertLess(core_end, snap.index('colspan="3">Управление, синхронизация и поддерживающий слой'))
+        self.assertLess(core_end, snap.index('colspan="3">Управление, синхронизация и поддержка'))
         # стадия DPmeta выводится и вне ядра — и числится в фактах фигуры (зависимости варианта, Д28)
         _, used = render(self.p, "snapshot", "ru")
         self.assertIn("META-STAGE", used)
@@ -155,11 +155,10 @@ class Figures(unittest.TestCase):
             self.assertFalse([n for n in archived if n in html_], fid)
 
     def test_svg_not_shrunk_on_phone(self):
-        """P-03 аудита страниц 8.11.2026: viewBox фигур не шире колонки на телефоне 390 px (348 px), малых
-        графиков — не шире минимума колонки сетки (220 px): SVG не ужимается, текст не мельче 12 px."""
+        """На 320 px SVG помещается в колонку фигуры, малые графики — в колонку сетки."""
         from tools.cs.progress import charts
         css = (Path(__file__).resolve().parents[1] / "website/static/style.css").read_text(encoding="utf-8")
-        self.assertLessEqual(charts.NARROW["w"], 348)
+        self.assertLessEqual(charts.NARROW["w"], 294)
         mult_min = int(re.search(r"\.mults \{[^}]*minmax\((\d+)px", css).group(1))
         self.assertLessEqual(charts.MULT["w"], mult_min)
         seen = set()

@@ -44,7 +44,8 @@ class SiteShots(unittest.TestCase):
         out = repo.path("build", "shots")
         r = shots.check(repo, out)
         self.assertEqual(r.errors, [])
-        for name in ("home-390.png", "home-1280.png", "news-test-news-390.png", "projects-galdhold-1280.png", "404-html-390.png",
+        for name in ("home-320.png", "home-320-light.png", "home-390.png", "home-1280.png",
+                     "news-test-news-390.png", "projects-galdhold-1280.png", "404-html-390.png",
                      "home-390-light.png", "projects-galdhold-1280-light.png"):
             self.assertTrue((out / name).is_file(), name)
 

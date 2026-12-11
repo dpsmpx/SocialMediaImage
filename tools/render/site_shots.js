@@ -2,7 +2,7 @@
 //
 //   node tools/render/site_shots.js <job.json>
 //
-// job.json: {"base": "http://127.0.0.1:PORT", "pages": ["/", "/about/"], "widths": [390, 1280],
+// job.json: {"base": "http://127.0.0.1:PORT", "pages": ["/", "/about/"], "widths": [320, 390, 1280],
 //            "themes": ["dark", "light"], "height": 900, "out": "<каталог снимков>"}
 // Тема — настройка системы посетителя (prefers-color-scheme, Д49); снимок светлой — «…-light.png».
 // На выходе (stdout) — JSON: по странице и ширине — снимок, высота, прокрутка вбок,

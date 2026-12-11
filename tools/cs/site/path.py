@@ -22,7 +22,7 @@ from ..progress.dataset import MONTHS_SHORT
 E = html.escape
 
 W_WIDE = 780      # колонка 860 px без полей и рамки фигуры
-W_NARROW = 340    # телефон 390 px без полей страницы и фигуры
+W_NARROW = 290    # в колонке фигуры на экране 320 px доступно 294 px
 CH = 0.56         # средняя ширина знака IBM Plex Sans, доля кегля (с запасом на латиницу)
 
 L = {
