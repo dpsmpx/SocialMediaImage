@@ -1,14 +1,14 @@
 {
   "schema": "android-build/v1",
   "application_id": "com.dpsmpx.socialmediaimage",
-  "version": "0.1.0-dev.4",
-  "version_code": 4,
+  "version": "0.1.0-dev.5",
+  "version_code": 5,
   "source_repository": "dpsmpx/SocialMediaImage",
-  "source_commit": "74da70ad07ffce17a96b5c66e9baef5c6fd81788",
-  "source_pr": 37,
-  "file": "SocialMediaImage-0.1.0-dev.4.apk",
-  "sha256": "9322cb60c2faeb8127f275069521f6423cd5e01f8e35d74360d9501882a21e65",
-  "bytes": 93183446,
+  "source_commit": "3c3bdcac8a3e13455f90017b7bdf7a7960b4d435",
+  "source_pr": 39,
+  "file": "SocialMediaImage-0.1.0-dev.5.apk",
+  "sha256": "49b63ff278a6a470ac62381204fc91131f0a015ec45b12eaac2a65f16fcba8d6",
+  "bytes": 93326582,
   "min_sdk": 30,
   "target_sdk": 36,
   "abis": [
@@ -19,25 +19,18 @@
   "certificate_sha256": "40a5e80cff413b2a7f154c7985a790946b1bebfb7f8250293a4d7794d99a7740",
   "checks": {
     "android_unit": {
-      "passed": 3,
+      "passed": 5,
       "skipped": 0,
       "real_loopback_sftp": true
     },
+    "termux_open_ssh_loopback": "PASS",
+    "site_php": {
+      "passed": 3
+    },
     "lint": "PASS",
     "apk_signature": "PASS",
-    "zip_and_site_sources": "PASS",
-    "site_php": {
-      "passed": 2
-    },
-    "site_production_chromium": {
-      "page_loads": 24,
-      "widths": [
-        320,
-        390,
-        1280
-      ]
-    }
+    "zip_and_termux_asset": "PASS"
   },
-  "device_acceptance": "pending: Redmi, Beget, Telegram",
+  "device_acceptance": "pending: Redmi, Termux permission and live Beget",
   "production_published": false
 }
