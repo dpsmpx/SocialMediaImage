@@ -59,6 +59,9 @@ private fun StudioScreen() {
     var help by remember { mutableStateOf(false) }
     var manualConnection by remember { mutableStateOf(false) }
     var revokeSite by remember { mutableStateOf(false) }
+    var begetLogin by remember { mutableStateOf(false) }
+    var begetRemove by remember { mutableStateOf(false) }
+    var hostingStatus by remember { mutableStateOf(false) }
     var siteView by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ui.connected) { if (!ui.connected) siteView = null }
     var exportFile by remember { mutableStateOf<File?>(null) }
@@ -71,22 +74,28 @@ private fun StudioScreen() {
         if (uri != null) StudioModel.job("import", JSONObject().put("uri", uri.toString()), "Импорт проекта")
     }
     var pendingAccess by remember { mutableStateOf<Triple<String, JSONObject, String>?>(null) }
+    var pendingBeget by remember { mutableStateOf<BegetLogin?>(null) }
     val authenticate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val request = pendingAccess
+        val credentials = pendingBeget
         pendingAccess = null
+        pendingBeget = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            request?.let { (command, data, title) -> StudioModel.job(command, data, title) }
+            if (request?.first == "connect_beget") credentials?.let(StudioModel::connectBeget)
+            else request?.let { (command, data, title) -> StudioModel.job(command, data, title) }
         }
     }
     @Suppress("DEPRECATION") // Системный PIN/биометрия для временного доступа ключа Keystore, API 30+.
-    fun authorize(command: String = "unlock", data: JSONObject = JSONObject(), title: String = "Разблокировка подключений") {
+    fun authorize(command: String = "unlock", data: JSONObject = JSONObject(), title: String = "Разблокировка подключений"): Boolean {
         val manager = context.getSystemService(KeyguardManager::class.java)
         val intent = manager.createConfirmDeviceCredentialIntent("Подключения SocialMediaImage", "Доступ сохранится в памяти службы до её остановки")
-        if (intent == null) StudioModel.update { it.copy(error = "Установите PIN или пароль блокировки телефона") }
-        else {
-            pendingAccess = Triple(command, data, title)
-            authenticate.launch(intent)
+        if (intent == null) {
+            StudioModel.update { it.copy(error = "Установите PIN или пароль блокировки телефона") }
+            return false
         }
+        pendingAccess = Triple(command, data, title)
+        authenticate.launch(intent)
+        return true
     }
     val termuxAction = "Подключение через Termux"
     val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -148,6 +157,13 @@ private fun StudioScreen() {
             when (tab) {
                 0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
+                        TextButton(onClick = { context.startActivity(Intent(context, PublishedSiteActivity::class.java)) }) {
+                            Text("Открыть опубликованный сайт")
+                        }
+                        TextButton(enabled = !ui.busy, onClick = {
+                            hostingStatus = true
+                            StudioModel.job("live_site", title = "Проверка рабочего сайта")
+                        }) { Text("Состояние сайта и хостинга") }
                         Text("Локальный сайт", style = MaterialTheme.typography.headlineSmall)
                         Text("Предпросмотр всех страниц, сборки и полный пакет для внешней обработки.")
                         Button(enabled = ready, onClick = {
@@ -257,6 +273,14 @@ private fun StudioScreen() {
                         }) { Text("Проверить доступ к сайту") }
                         if (ui.siteRevocable) TextButton(enabled = ready, onClick = { revokeSite = true }) { Text("Отозвать ключ сайта") }
                     }
+                    Text("Хостинг Beget", style = MaterialTheme.typography.titleLarge)
+                    OutlinedButton(onClick = { openOfficialBeget(context) }) { Text("Открыть панель Beget") }
+                    OutlinedButton(enabled = !ui.busy, onClick = { begetLogin = true }) {
+                        Text(if (ui.begetConfigured) "Заменить пароль API Beget" else "Подключить API Beget")
+                    }
+                    if (ui.begetConfigured) TextButton(enabled = !ui.busy, onClick = { begetRemove = true }) {
+                        Text("Удалить доступ к API Beget")
+                    }
                     Text("GitHub", style = MaterialTheme.typography.titleLarge)
                     Text("Получение сохраняет конфликтующие копии. Отправка создаёт черновой PR; после просмотра подтвердите слияние на GitHub.")
                     OutlinedButton(enabled = ready && ui.connected, onClick = { StudioModel.job("sync_preview", title = "Сравнение локальной копии и GitHub") }) { Text("Сравнить с GitHub") }
@@ -279,6 +303,25 @@ private fun StudioScreen() {
             }
         }
     }
+    if (hostingStatus) HostingStatusDialog(ui) { hostingStatus = false }
+    if (begetLogin) BegetLoginDialog(
+        close = { begetLogin = false },
+        submit = {
+            begetLogin = false
+            pendingBeget = it
+            if (!authorize("connect_beget", title = "Подключение API Beget")) pendingBeget = null
+        },
+    )
+    if (begetRemove) AlertDialog(
+        onDismissRequest = { begetRemove = false },
+        title = { Text("Удалить доступ к API Beget?") },
+        text = { Text("Приложение удалит сохранённый пароль API с этого устройства.") },
+        confirmButton = { TextButton(onClick = {
+            begetRemove = false
+            authorize("forget_beget", title = "Удаление пароля API Beget")
+        }) { Text("Удалить") } },
+        dismissButton = { TextButton(onClick = { begetRemove = false }) { Text("Отмена") } },
+    )
     LaunchedEffect(ui.sshConfigured, ui.enrollmentPublicKey) {
         if (ui.sshConfigured && ui.enrollmentPublicKey == null) manualConnection = false
     }

@@ -11,7 +11,7 @@ android {
         applicationId = "com.dpsmpx.socialmediaimage"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = rootProject.version.toString()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -68,6 +68,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.core)
     implementation(libs.jsch)
     implementation(libs.bouncycastle)

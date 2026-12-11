@@ -92,6 +92,31 @@ class StudioService : Service() {
                         access = null; AccessVault(this).delete()
                         StudioModel.update { resetAccess(it).copy(message = "Сохранённые доступы удалены") }
                     }
+                    "live_site" -> {
+                        val result = engine.call(command, data)
+                        StudioModel.update { it.copy(liveSite = result) }
+                    }
+                    "connect_beget" -> {
+                        val input = StudioModel.takeBegetLogin() ?: throw IllegalStateException("Введите доступ к API Beget снова")
+                        val profile = editableAccess()
+                        val candidate = JSONObject().put("beget", JSONObject()
+                            .put("login", input.login).put("password", input.password))
+                        val report = JSONObject(engine.connected("beget_report", data, candidate, lifetime))
+                        profile.put("beget", candidate.getJSONObject("beget"))
+                        persistAccess(profile, "API Beget подключён")
+                        StudioModel.update { it.copy(begetReport = report) }
+                    }
+                    "beget_report" -> {
+                        val profile = access ?: throw IllegalStateException("Разблокируйте подключения")
+                        StudioModel.update { it.copy(begetReport = null) }
+                        val report = JSONObject(engine.connected(command, data, profile, lifetime))
+                        if (lifetime.get()) StudioModel.update { it.copy(begetReport = report) }
+                    }
+                    "forget_beget" -> {
+                        val profile = editableAccess()
+                        profile.remove("beget")
+                        persistAccess(profile, "Пароль API Beget удалён из приложения")
+                    }
                     "prepare_ssh", "enroll_termux" -> {
                         val profile = editableAccess()
                         val setup = sshSetup(profile)
@@ -277,7 +302,7 @@ class StudioService : Service() {
 
     private fun resetAccess(ui: StudioUi) = ui.copy(connected = false, inbox = null, siteReport = null,
         sshConfigured = false, siteConfigured = false, sitePending = false, siteRevocable = false,
-        enrollmentPublicKey = null)
+        enrollmentPublicKey = null, begetConfigured = false, begetReport = null)
 
     private fun showAccess(profile: JSONObject, message: String?) {
         access = profile
@@ -288,7 +313,8 @@ class StudioService : Service() {
             siteConfigured = !site?.text("token").isNullOrEmpty(), sitePending = pending != null,
             siteRevocable = binding != null && (site?.text("binding") == binding || pending?.text("binding") == binding),
             enrollmentPublicKey = profile.optJSONObject("ssh_setup")?.getString("public_key"),
-            inbox = null, siteReport = null, message = message) }
+            inbox = null, siteReport = null, begetConfigured = profile.optJSONObject("beget") != null,
+            begetReport = null, message = message) }
     }
 
     private fun persistAccess(profile: JSONObject, message: String? = null) {
@@ -405,6 +431,7 @@ class StudioService : Service() {
     }
     override fun onDestroy() {
         lifetime.set(false); access = null; hosting?.close(); hosting = null
+        StudioModel.takeBegetLogin()
         termux?.close(); termux = null
         preview?.close(); preview = null
         worker.shutdownNow()
