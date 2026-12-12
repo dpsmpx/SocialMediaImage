@@ -24,7 +24,7 @@ class HostingIntegrationTest {
             val missing = assertThrows(IllegalArgumentException::class.java) { client.verifyEnrollment() }
             assertTrue(missing.message.orEmpty().contains("стандартному пути"))
         }
-        check(root.parentFile.mkdirs())
+        check(requireNotNull(root.parentFile).mkdirs())
         Files.createSymbolicLink(root.toPath(), other.toPath())
         Hosting.forBegetEnrollment(settings).use { client ->
             assertThrows(IllegalArgumentException::class.java) { client.verifyEnrollment() }
@@ -56,7 +56,7 @@ class HostingIntegrationTest {
         val fingerprint = "SHA256:" + Base64.getEncoder().withoutPadding()
             .encodeToString(MessageDigest.getInstance("SHA-256").digest(hostBlob))
         val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(),
-            System.getProperty("user.name"), root.canonicalPath, key.privateKey, "", "", fingerprint)
+            requireNotNull(System.getProperty("user.name")), root.canonicalPath, key.privateKey, "", "", fingerprint)
         val token = randomSiteKey()
         Hosting(settings.copy(fingerprint = "SHA256:" + "A".repeat(43))).use { client ->
             assertThrows(com.jcraft.jsch.JSchException::class.java) { client.verifyConnection() }
