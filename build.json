@@ -1,14 +1,14 @@
 {
   "schema": "android-build/v1",
   "application_id": "com.dpsmpx.socialmediaimage",
-  "version": "0.1.0-dev.8",
-  "version_code": 8,
+  "version": "0.1.0-dev.9",
+  "version_code": 9,
   "source_repository": "dpsmpx/SocialMediaImage",
-  "source_commit": "06851c01c1ce4b707620a1861dc61d01debf8a65",
-  "source_pr": 42,
-  "file": "SocialMediaImage-0.1.0-dev.8.apk",
-  "sha256": "72eb9bdaebf2c8058d5e8441c0bffb6da22fe27b3622212172bc2af96c640469",
-  "bytes": 86997524,
+  "source_commit": "807780691c9391010dd607670d4af3a16aa0399a",
+  "source_pr": 44,
+  "file": "SocialMediaImage-0.1.0-dev.9.apk",
+  "sha256": "5d93c1c5200970705c860761612d3f22f9e6aa564b2c216caf515788491f1fdc",
+  "bytes": 87175502,
   "min_sdk": 30,
   "target_sdk": 36,
   "abis": [
@@ -24,13 +24,11 @@
       "real_loopback_sftp": true
     },
     "termux_open_ssh_loopback": "PASS",
-    "publication_schedule_unit": {
-      "passed": 3
-    },
+    "review_website_page": "PASS",
     "lint": "PASS",
     "apk_signature": "PASS",
     "zip_and_termux_asset": "PASS"
   },
-  "device_acceptance": "pending: Redmi, notification delivery, exact alarms and reboot",
+  "device_acceptance": "pending: Redmi, local browser review and return to material",
   "production_published": false
 }
