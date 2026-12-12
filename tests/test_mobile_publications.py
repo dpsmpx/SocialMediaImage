@@ -50,6 +50,29 @@ class MobilePublicationsTest(unittest.TestCase):
         file.write_text(file.read_text() + 'changed')
         self.assertFalse(committed(self.studio, repo, file))
 
+    def test_website_review_opens_the_page_from_the_requested_snapshot(self):
+        for item, variant, path in (
+            ('CI-0001', 'website.ru', '/about/'),
+            ('CI-0002', 'website.en', '/en/progress/'),
+        ):
+            detail = self.studio.call('post_detail', {'item': item, 'variant': variant})
+            review = self.studio.call('review_variant', detail)
+            self.assertEqual(review['review_path'], path)
+            html = self.studio.release(review['id']) / 'site' / path.strip('/') / 'index.html'
+            content = html.read_text()
+            self.assertIn(f"<h1>{detail['title']}</h1>", content)
+            if item == 'CI-0001':
+                self.assertIn(detail['media'][0]['name'], content)
+            else:
+                self.assertIn('<figure', content)
+            self.assertEqual(self.studio.call('post_detail', detail)['approval'], detail['approval'])
+
+        before = set(self.studio.releases.iterdir())
+        with self.assertRaisesRegex(ValueError, 'изменился после просмотра'):
+            self.studio.call('review_variant', {**detail, 'sha': 'stale-view'})
+        self.assertEqual(set(self.studio.releases.iterdir()), before)
+        self.assertIsNone(self.studio.status()['last_release'])
+
     def test_manual_record_rejects_other_host(self):
         detail = self.studio.call('post_detail', {'item': 'CI-0001', 'variant': 'github.en'})
         data = {k: detail[k] for k in ('item', 'variant', 'sha', 'destination')}

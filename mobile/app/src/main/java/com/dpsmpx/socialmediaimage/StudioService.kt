@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.net.toUri
@@ -34,7 +35,7 @@ class StudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val command = intent?.getStringExtra("command") ?: return START_NOT_STICKY
         val payload = intent.getStringExtra("payload") ?: "{}"
-        foreground(command == "preview" || preview != null || access != null)
+        foreground(command == "preview" || command == "review_variant" || preview != null || access != null)
         if (command == "stop") { stopSelf(); return START_NOT_STICKY }
         if (command == "cancel_termux") { termux?.close(); return START_NOT_STICKY }
         worker.execute {
@@ -268,14 +269,20 @@ class StudioService : Service() {
                             StudioModel.update { it.copy(message = if (command == "import_marked") "Помеченный выпуск проверен и сохранён" else "Пакет импортирован; прежняя копия сохранена") }
                         } finally { file.delete() }
                     }
-                    "preview" -> {
-                        val id = data.getString("id")
+                    "preview", "review_variant" -> {
+                        val review = if (command == "review_variant") engine.call(command, data) else null
+                        val id = review?.getString("id") ?: data.getString("id")
                         require(Regex("[0-9a-f]{32}").matches(id))
-                        preview?.close()
                         val info = engine.call("preview_info", JSONObject().put("id", id))
                         val aliases = info.getJSONArray("aliases").let { a -> (0 until a.length()).map { a.getString(it) } }
-                        preview = PreviewServer(File(info.getString("site")), aliases)
-                        StudioModel.update { it.copy(preview = preview!!.url, message = "Полный локальный сайт открыт; служба поддерживает просмотр в браузере") }
+                        val server = PreviewServer(File(info.getString("site")), aliases)
+                        preview?.close()
+                        preview = server
+                        val path = review?.getString("review_path")?.removePrefix("/").orEmpty()
+                        val url = server.url + Uri.encode(path, "/")
+                        val message = if (review != null) "Страница открыта. После просмотра вернитесь к карточке материала"
+                            else "Полный локальный сайт открыт; служба поддерживает просмотр в браузере"
+                        StudioModel.update { it.copy(preview = url, message = message) }
                     }
                     else -> throw IllegalArgumentException("Неизвестная операция")
                 }
