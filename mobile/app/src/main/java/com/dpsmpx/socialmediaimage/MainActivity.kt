@@ -57,7 +57,7 @@ private fun StudioScreen() {
     var reconcile by remember { mutableStateOf<JSONObject?>(null) }
     var reconcileUrl by remember { mutableStateOf("") }
     var help by remember { mutableStateOf(false) }
-    var manualConnection by remember { mutableStateOf(false) }
+    var manualConnection by rememberSaveable { mutableStateOf(false) }
     var revokeSite by remember { mutableStateOf(false) }
     var begetLogin by remember { mutableStateOf(false) }
     var begetRemove by remember { mutableStateOf(false) }
@@ -82,7 +82,10 @@ private fun StudioScreen() {
         pendingBeget = null
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             if (request?.first == "connect_beget") credentials?.let(StudioModel::connectBeget)
-            else request?.let { (command, data, title) -> StudioModel.job(command, data, title) }
+            else request?.let { (command, data, title) ->
+                if (command == "prepare_ssh") manualConnection = true
+                StudioModel.job(command, data, title)
+            }
         }
     }
     @Suppress("DEPRECATION") // Системный PIN/биометрия для временного доступа ключа Keystore, API 30+.
@@ -255,7 +258,6 @@ private fun StudioScreen() {
                     }
                     Text("Для запуска команд включите allow-external-apps в Termux и разрешите доступ в Android.", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(enabled = ready, onClick = {
-                        manualConnection = true
                         authorize("prepare_ssh", title = "Подготовка открытого ключа SSH")
                     }) { Text("Настроить новый SSH-доступ") }
                     if (ui.sshConfigured) {
@@ -274,6 +276,7 @@ private fun StudioScreen() {
                         if (ui.siteRevocable) TextButton(enabled = ready, onClick = { revokeSite = true }) { Text("Отозвать ключ сайта") }
                     }
                     Text("Хостинг Beget", style = MaterialTheme.typography.titleLarge)
+                    Text("Для обновления сайта настройте SSH в разделе «Сайт и Termux».", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { openOfficialBeget(context) }) { Text("Открыть панель Beget") }
                     OutlinedButton(enabled = !ui.busy, onClick = { begetLogin = true }) {
                         Text(if (ui.begetConfigured) "Заменить пароль API Beget" else "Подключить API Beget")
