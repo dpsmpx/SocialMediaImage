@@ -6,17 +6,20 @@
   export ITEM --variant  экспорт варианта по форматам площадок (exports/)
   new                    новый объект в состоянии IDEA
   metrics import         импорт выгрузки CSV площадки (Д15)
+  metrics summary        сводка метрик кампании за период (П10-01)
   mark init|verify|stamp водяной знак сайта, реестр выпусков, метки времени (Д41)
   …и команды платформы публикации — tools/cs/platform_cli.py (publish, approve, preview, site…)
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from . import capabilities, claims, exports, facts, links, metrics, newitem, platform_checks, platform_cli, provenance, secrets, validate, visual
 from .common import Item, dump_yaml, find_item, load_yaml, rel, sha256_file
+from .core.repo import Repo
 from .mark import cli as mark_cli
 from .mark import release as mark_release
 from .model import effective_state, reached
@@ -141,8 +144,27 @@ def cmd_new(args) -> int:
 
 
 def cmd_metrics(args) -> int:
-    metrics.import_csv(args.item, args.platform, Path(args.file), args.period_from, args.period_to,
-                       args.variant, args.url)
+    try:
+        metrics.import_csv(args.item, args.platform, Path(args.file), args.period_from, args.period_to,
+                           args.variant, args.url, publication_id=args.publication_id, campaign=args.campaign)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
+    return 0
+
+
+def cmd_metrics_summary(args) -> int:
+    try:
+        report = metrics.campaign_summary(Repo(), args.campaign, args.period_from, args.period_to)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
+    print(f"{args.campaign} · {args.period_from} — {args.period_to} · публикаций с выгрузками {report['publications']}")
+    for platform, counts in sorted(report["totals"].items()):
+        print(f"  {platform} · " + ", ".join(f"{name}={value:g}" for name, value in sorted(counts.items())))
+    if not report["totals"]:
+        print("  нет счётчиков для выбранного периода")
     return 0
 
 
@@ -177,14 +199,22 @@ def main(argv=None) -> int:
     p = sub.add_parser("metrics", help="метрики")
     msub = p.add_subparsers(dest="mcmd", required=True)
     m = msub.add_parser("import", help="импорт CSV")
-    m.add_argument("--item", required=True)
-    m.add_argument("--platform", required=True)
+    m.add_argument("--item")
+    m.add_argument("--platform")
+    m.add_argument("--publication-id", help="идентификатор опубликованной записи рабочего журнала")
+    m.add_argument("--campaign", help="кампания, если она не указана в записи публикации")
     m.add_argument("--file", required=True)
     m.add_argument("--from", dest="period_from", required=True)
     m.add_argument("--to", dest="period_to", required=True)
     m.add_argument("--variant")
     m.add_argument("--url")
     m.set_defaults(fn=cmd_metrics)
+    m = msub.add_parser("summary", help="сводка кампании по выгрузкам за один период")
+    m.add_argument("--campaign", required=True)
+    m.add_argument("--from", dest="period_from", required=True)
+    m.add_argument("--to", dest="period_to", required=True)
+    m.add_argument("--json", action="store_true", help="вывести также нормализованные события")
+    m.set_defaults(fn=cmd_metrics_summary)
     platform_cli.register(sub)
     mark_cli.register(sub)
     args = ap.parse_args(argv)

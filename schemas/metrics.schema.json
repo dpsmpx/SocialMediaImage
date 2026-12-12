@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "metrics/v1",
   "title": "Метрики публикации",
-  "description": "data/metrics/<item>/<platform>-<date>.yaml — нормализованная выгрузка аналитики площадки (Д15).",
+  "description": "data/metrics/<item>/ — нормализованная выгрузка аналитики площадки (Д15).",
   "type": "object",
   "required": [
     "schema",
@@ -29,6 +29,7 @@
     },
     "platform": {
       "enum": [
+        "website",
         "github",
         "telegram",
         "youtube",
