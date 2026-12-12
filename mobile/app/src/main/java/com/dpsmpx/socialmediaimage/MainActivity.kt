@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        PublicationSchedule.refresh()
+        PublicationSchedule.refresh(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -138,7 +138,7 @@ private fun StudioScreen(scheduleOpen: Boolean, showSchedule: (Boolean) -> Unit)
     val markedImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) StudioModel.job("import_marked", JSONObject().put("uri", uri.toString()), "Проверка пакета с меткой")
     }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PublicationSchedule.refresh() }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PublicationSchedule.refresh(context) }
     LaunchedEffect(Unit) {
         if (!StudioModel.ui.busy && StudioModel.ui.status.length() == 0) StudioModel.job("initialize", title = "Открытие проекта")
         if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)

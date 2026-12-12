@@ -67,7 +67,7 @@ internal fun PublicationCalendarDialog(ready: Boolean, open: (PublicationReminde
                     Row {
                         TextButton(onClick = { editing = reminder }) { Text("Перенести") }
                         TextButton(onClick = {
-                            try { PublicationSchedule.remove(reminder); error = null }
+                            try { PublicationSchedule.remove(context, reminder); error = null }
                             catch (e: IllegalStateException) { error = e.message }
                         }) { Text("Убрать") }
                     }
@@ -113,7 +113,7 @@ internal fun PublicationReminderDialog(item: String, variant: String, title: Str
         confirmButton = { TextButton(onClick = {
             try {
                 val instant = publicationReminderTime(date.atTime(time), zone, System.currentTimeMillis())
-                PublicationSchedule.save(PublicationReminder(item, variant, title, instant, zone.id))
+                PublicationSchedule.save(context, PublicationReminder(item, variant, title, instant, zone.id))
                 close()
             } catch (e: IllegalArgumentException) { error = e.message }
             catch (e: IllegalStateException) { error = e.message }

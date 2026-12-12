@@ -15,12 +15,14 @@ class PublicationScheduleTest {
         assertThrows(IllegalArgumentException::class.java) { publicationReminderTime(local.minusHours(2), zone, now) }
     }
 
-    @Test fun daylightSavingGapIsRejectedAndOverlapKeepsTheEarlierOccurrence() {
+    @Test fun daylightSavingGapIsRejectedAndOverlapUsesTheFirstFutureOccurrence() {
         val zone = ZoneId.of("Europe/Berlin")
         val gap = LocalDateTime.parse("2026-03-29T02:30")
         val overlap = LocalDateTime.parse("2026-10-25T02:30")
         assertThrows(IllegalArgumentException::class.java) { publicationReminderTime(gap, zone, 0) }
         assertEquals(Instant.parse("2026-10-25T00:30:00Z").toEpochMilli(), publicationReminderTime(overlap, zone, 0))
+        val afterFirst = Instant.parse("2026-10-25T01:00:00Z").toEpochMilli()
+        assertEquals(Instant.parse("2026-10-25T01:30:00Z").toEpochMilli(), publicationReminderTime(overlap, zone, afterFirst))
     }
 
     @Test fun earliestFutureUndeliveredReminderIsSelectedAfterEdits() {
