@@ -20,6 +20,7 @@ class StudioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         StudioModel.init(this)
+        PublicationSchedule.init(this)
     }
 }
 
