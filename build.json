@@ -1,14 +1,14 @@
 {
   "schema": "android-build/v1",
   "application_id": "com.dpsmpx.socialmediaimage",
-  "version": "0.1.0-dev.6",
-  "version_code": 6,
+  "version": "0.1.0-dev.7",
+  "version_code": 7,
   "source_repository": "dpsmpx/SocialMediaImage",
-  "source_commit": "2bfb06cb69967c1c4fba36fe1a41309431b35ba9",
-  "source_pr": 40,
-  "file": "SocialMediaImage-0.1.0-dev.6.apk",
-  "sha256": "0f01ff839bcf4ab6ffaefea2105135e665758cc94a0680576ec5db7802eddc51",
-  "bytes": 93634893,
+  "source_commit": "cd75cb7c149c67b1bb61185e4fbac03b214ae601",
+  "source_pr": 41,
+  "file": "SocialMediaImage-0.1.0-dev.7.apk",
+  "sha256": "25a6225770293fa6844e0f2cf535e0dfb53a5edc7c03d8acbfa310554c328896",
+  "bytes": 86825220,
   "min_sdk": 30,
   "target_sdk": 36,
   "abis": [
@@ -19,24 +19,16 @@
   "certificate_sha256": "40a5e80cff413b2a7f154c7985a790946b1bebfb7f8250293a4d7794d99a7740",
   "checks": {
     "android_unit": {
-      "passed": 6,
+      "passed": 7,
       "skipped": 0,
       "real_loopback_sftp": true
     },
     "termux_open_ssh_loopback": "PASS",
-    "site_php": {
-      "passed": 3
-    },
+    "default_beget_site_root": "PASS",
     "lint": "PASS",
     "apk_signature": "PASS",
-    "zip_and_termux_asset": "PASS",
-    "beget_api_fixture": {
-      "passed": 4
-    },
-    "release_tests": {
-      "passed": 295
-    }
+    "zip_and_termux_asset": "PASS"
   },
-  "device_acceptance": "pending: Redmi and authenticated Beget account",
+  "device_acceptance": "pending: Redmi and authenticated Beget SFTP",
   "production_published": false
 }
