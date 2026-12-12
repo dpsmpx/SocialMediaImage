@@ -48,18 +48,36 @@ Experiment
 
 ## 3. Метрики
 
-Загружаются выгрузкой из аналитики площадки (CSV) — без скрейпинга и без
-токенов (Д15):
+Выгрузите CSV из аналитики площадки и найдите `publication_id` записи
+`PUBLISHED` в [рабочем журнале](../../data/publications/production.jsonl).
+Передайте период, указанный в выгрузке.
 
 ```sh
-python3 -m tools.cs metrics import --item CI-0001 --platform youtube \
-    --variant A --file ~/Downloads/youtube_export.csv
+python3 -m tools.cs metrics import --publication-id PUB-0123456789ab \
+    --from 2026-12-01 --to 2026-12-08 --file ~/Downloads/export.csv
 ```
 
-Нормализованная запись (`data/metrics/<item>/<platform>-<date>.yaml`):
+Объект, вариант, площадка и кампания берутся из журнала. Если кампания
+там отсутствует, укажите `--campaign CMP-0001`. Объект должен входить
+в указанную кампанию. Новый импорт того же периода обновляет запись,
+а выгрузка за другой период сохраняется отдельно.
+
+Общая сводка суммирует счётчики публикаций по площадкам только за указанный
+период. CTR и длительность просмотра остаются в исходных записях. Удержание
+по отдельной публикации доступно в JSON вместе с другими событиями.
+
+```sh
+python3 -m tools.cs metrics summary --campaign CMP-0001 --from 2026-12-01 --to 2026-12-08
+python3 -m tools.cs metrics summary --campaign CMP-0001 --from 2026-12-01 --to 2026-12-08 --json
+```
+
+Без привязки к журналу можно по-прежнему использовать `--item` и `--platform`
+с `--from`, `--to` и `--file`. Такие выгрузки сохраняются отдельно от сводок
+кампаний. Нормализованная запись содержит следующие поля.
 
 ```
-item, variant, platform, publication_url, period {from, to}, source_file_sha256,
+item, variant, platform, publication_id, campaign, publication_url,
+period {from, to}, source_file_sha256,
 values: impressions, ctr, views, watch_time_hours, avg_view_duration_s,
         retention_30s, reactions, comments, shares, subscribers_gained, clicks
 ```
