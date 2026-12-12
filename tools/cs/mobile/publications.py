@@ -82,7 +82,8 @@ def action(studio, command, data, access=None, lifetime=None):
     history_findings = canonical_history_findings(item)
     findings += history_findings
     if command == 'post_detail':
-        return {'item': item.id, 'variant': variant.id, 'sha': sha, 'text': payload.text, 'title': payload.title,
+        return {'item': item.id, 'item_title': item.data.get('title') or item.id, 'variant': variant.id,
+                'lang': variant.lang, 'sha': sha, 'text': payload.text, 'title': payload.title,
                 'platform': variant.platform, 'destination': dest['id'], 'target': dest.get('target'),
                 'account': dest.get('account'), 'destination_sha': fingerprint(dest), 'automated': getattr(adapter, 'automated', True),
                 'approval': approval_state(variant), 'status': variant.m('status'),

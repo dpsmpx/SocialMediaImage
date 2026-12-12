@@ -243,7 +243,7 @@ class Studio:
         repo = Repo(self.workspace)
         result = []
         for item in load_items(repo):
-            result.append({"id": item.id, "category": item.category,
+            result.append({"id": item.id, "title": item.data.get("title") or item.id, "category": item.category,
                            "variants": [{"id": v.id, "platform": v.platform, "lang": v.lang,
                                          "title": v.doc.meta.get("title", item.id),
                                          "text": resolved_body(v, repo.canonical_base()).text, "approval": approval_state(v),
@@ -284,9 +284,9 @@ class Studio:
         return {"findings": out, "errors": sum(x["level"] == "error" for x in out),
                 "warnings": sum(x["level"] == "warn" for x in out)}
 
-    def build(self, mode: str = "staging") -> dict:
+    def build(self, mode: str = "staging", review: dict | None = None) -> dict:
         from ..core.repo import Repo
-        from ..core.content import load_items, approval_state
+        from ..core.content import load_items, approval_state, variant_sha
         from ..site.build import build
         if mode not in ("staging", "production"):
             raise ValueError("Неизвестный режим сборки")
@@ -303,6 +303,16 @@ class Studio:
                                 if v.platform == "website" and approval_state(v) == "valid")
                 findings = self._check_at(source)
                 result = build(repo, mode, pending / "site", include=include if mode == "production" else (), drafts=mode == "staging")
+                review_path = None
+                if review is not None:
+                    entry = next((e for e in result.entries if e.item.id == review["item"] and e.variant.id == review["variant"]), None)
+                    if entry is None or result.pages.count(entry.path) != 1:
+                        raise ValueError("У этого варианта нет страницы в локальной сборке")
+                    if sum(e.path == entry.path for e in result.entries) != 1:
+                        raise ValueError("На этот адрес в локальной сборке претендует несколько материалов")
+                    if variant_sha(entry.variant) != review.get("sha"):
+                        raise ValueError("Материал изменился после просмотра. Откройте актуальную версию")
+                    review_path = entry.path
             from ..mark.release import objects
             info = {"objects": objects(result.entries), "schema": "mobile-release/v1", "id": key, "created_at": now(), "mode": mode,
                     "source": fingerprint(manifest(source)), "files": manifest(pending / "site"),
@@ -310,7 +320,7 @@ class Studio:
                     "validation": findings, "published_at": None}
             write_json(pending / "release.json", info)
             pending.rename(self.releases / key)
-            return info
+            return {**info, "review_path": review_path} if review_path else info
         finally:
             shutil.rmtree(pending, ignore_errors=True)
 
@@ -471,6 +481,7 @@ class Studio:
             if command == "facts": return self.facts()
             if command == "check": return self.check(data.get("item"))
             if command == "build": return self.build(data.get("mode", "staging"))
+            if command == "review_variant": return self.build(review=data)
             if command == "export": return self.export(data.get("id"), data.get("termux", False))
             if command == "import": return self.import_package(data["archive"])
             if command == "confirm_release": return self.confirm_release(data["id"], data["proof"])

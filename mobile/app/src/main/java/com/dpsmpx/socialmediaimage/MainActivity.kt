@@ -237,10 +237,11 @@ private fun StudioScreen(scheduleOpen: Boolean, showSchedule: (Boolean) -> Unit)
                     items(ui.materials.objects()) { item ->
                         Card {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(item.text("id"), style = MaterialTheme.typography.titleMedium)
+                                Text(item.text("title", item.text("id")), style = MaterialTheme.typography.titleMedium)
+                                Text(item.text("id"), style = MaterialTheme.typography.bodySmall)
                                 for (v in item.optJSONArray("variants")?.objects().orEmpty()) {
-                                    TextButton(enabled = ready, onClick = { StudioModel.job("post_detail", JSONObject().put("item", item.text("id")).put("variant", v.text("id")), "Просмотр публикации") }) { Text(v.text("id") + " · " + v.text("title")) }
-                                    Text("Одобрение: " + when (v.text("approval")) { "valid" -> "версия подтверждена"; "invalid" -> "материал изменён"; else -> "ожидается" }, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(enabled = ready, onClick = { StudioModel.job("post_detail", JSONObject().put("item", item.text("id")).put("variant", v.text("id")), "Просмотр публикации") }) { Text(materialVariantLabel(v)) }
+                                    Text(materialApprovalLabel(v), style = MaterialTheme.typography.bodySmall)
                                 }
                                 OutlinedButton(enabled = ready, onClick = { StudioModel.job("check", JSONObject().put("item", item.text("id")), "Проверка материала") }) { Text("Проверить факты") }
                             }
