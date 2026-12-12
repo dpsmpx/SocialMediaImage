@@ -9,6 +9,38 @@ import java.security.MessageDigest
 import java.util.Base64
 
 class HostingIntegrationTest {
+    @Test fun begetEnrollmentFindsOnlyTheStandardSiteOrUsesAnExplicitPath() {
+        val location = System.getenv("SMI_SFTP_FIXTURE")
+        assumeTrue(location != null)
+        val fixture = File(location!!)
+        val root = File(fixture, "ssh-home/dpsmpx.com/public_html")
+        val other = File(fixture, "ssh-home/other-site/public_html").apply { mkdirs() }
+        val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(),
+            requireNotNull(System.getProperty("user.name")), "", File(fixture, "client").readText(), "",
+            File(fixture, "known_hosts").readText())
+
+        assertThrows(IllegalArgumentException::class.java) { Hosting(settings) }
+        Hosting.forBegetEnrollment(settings).use { client ->
+            val missing = assertThrows(IllegalArgumentException::class.java) { client.verifyEnrollment() }
+            assertTrue(missing.message.orEmpty().contains("стандартному пути"))
+        }
+        check(requireNotNull(root.parentFile).mkdirs())
+        Files.createSymbolicLink(root.toPath(), other.toPath())
+        Hosting.forBegetEnrollment(settings).use { client ->
+            assertThrows(IllegalArgumentException::class.java) { client.verifyEnrollment() }
+        }
+        Files.delete(root.toPath())
+        check(root.mkdirs())
+        Hosting.forBegetEnrollment(settings).use { client ->
+            val (path, key) = client.verifyEnrollment()
+            assertEquals(root.canonicalPath, path)
+            assertEquals(settings.knownHosts.trim().split(' ').take(3).joinToString(" "), key.trim())
+        }
+        Hosting.forBegetEnrollment(settings.copy(root = other.canonicalPath)).use { client ->
+            assertEquals(other.canonicalPath, client.verifyEnrollment().first)
+        }
+    }
+
     @Test fun generatedKeyUsesPinnedServerAndRegistersRevocableSiteAccess() {
         val location = System.getenv("SMI_SFTP_FIXTURE")
         assumeTrue(location != null)
@@ -24,7 +56,7 @@ class HostingIntegrationTest {
         val fingerprint = "SHA256:" + Base64.getEncoder().withoutPadding()
             .encodeToString(MessageDigest.getInstance("SHA-256").digest(hostBlob))
         val settings = SshSettings("127.0.0.1", File(fixture, "port").readText().trim().toInt(),
-            System.getProperty("user.name"), root.canonicalPath, key.privateKey, "", "", fingerprint)
+            requireNotNull(System.getProperty("user.name")), root.canonicalPath, key.privateKey, "", "", fingerprint)
         val token = randomSiteKey()
         Hosting(settings.copy(fingerprint = "SHA256:" + "A".repeat(43))).use { client ->
             assertThrows(com.jcraft.jsch.JSchException::class.java) { client.verifyConnection() }

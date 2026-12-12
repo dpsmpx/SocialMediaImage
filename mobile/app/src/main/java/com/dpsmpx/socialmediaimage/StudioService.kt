@@ -133,7 +133,7 @@ class StudioService : Service() {
                             activateSsh(profile, verified, verified.text("mark_key"))
                         }
                     }
-                    "confirm_ssh" -> activateSsh(editableAccess(), data)
+                    "confirm_ssh" -> activateSsh(editableAccess(), data, manual = true)
                     "register_site_key", "verify_site_key", "revoke_site_key" -> siteKey(command)
                     "site_inbox", "site_report" -> {
                         val profile = access ?: throw IllegalStateException("Разблокируйте подключения")
@@ -282,7 +282,9 @@ class StudioService : Service() {
                 engine.refresh()
             } catch (e: Exception) {
                 val text = if (e is android.security.keystore.UserNotAuthenticatedException) "Подтвердите PIN телефона и повторите операцию"
-                    else if (e is com.jcraft.jsch.JSchException) "SSH: проверьте сервер, отпечаток и регистрацию открытого ключа"
+                    else if (e is com.jcraft.jsch.JSchHostKeyException) "Отпечаток сервера не совпал. Сверьте актуальный SHA256 для этого сервера у Beget"
+                    else if (e is com.jcraft.jsch.JSchException && e.message?.startsWith("Auth fail") == true) "Сервер отклонил ключ. Проверьте логин и строку ключа в .ssh/authorized_keys"
+                    else if (e is com.jcraft.jsch.JSchException) "Не удалось открыть SSH. Проверьте сервер, порт и включённый SSH-доступ в панели"
                     else if (command in setOf("unlock", "import_access")) "Не удалось открыть доступы. Проверьте профиль и подтвердите PIN телефона снова."
                     else e.message?.substringAfterLast("ValueError: ")?.take(500) ?: "Операция не завершена"
                 StudioModel.update { it.copy(error = text) }
@@ -333,7 +335,7 @@ class StudioService : Service() {
         setup
     }
 
-    private fun activateSsh(profile: JSONObject, input: JSONObject, markKey: String = "") {
+    private fun activateSsh(profile: JSONObject, input: JSONObject, markKey: String = "", manual: Boolean = false) {
         check(!File(engine.root, "private/sftp-journal.properties").exists()) { "Сначала восстановите незавершённую выкладку с прежним профилем" }
         val setup = profile.optJSONObject("ssh_setup") ?: throw IllegalStateException("Сначала создайте открытый ключ приложения")
         val host = input.text("host").trim()
@@ -346,12 +348,13 @@ class StudioService : Service() {
         val root = input.text("root").trim().trimEnd('/')
         if (markKey.isNotEmpty()) require(Regex("[a-f0-9]{64}").matches(markKey)) { "Ключ метки сайта имеет неверный формат" }
         val config = SshSettings(host, port, user, root, setup.getString("private_key"), "", known, fingerprint)
-        val hostKey = withHosting(config) { it.verifyConnection() }
+        val client = if (manual) Hosting.forBegetEnrollment(config) else Hosting(config)
+        val (verifiedRoot, hostKey) = withHosting(client) { it.verifyEnrollment() }
         val ssh = JSONObject().put("host", host).put("port", port).put("user", user)
-            .put("root", root).put("known_hosts", hostKey).put("private_key", config.privateKey)
+            .put("root", verifiedRoot).put("known_hosts", hostKey).put("private_key", config.privateKey)
         profile.put("ssh", ssh).remove("ssh_setup")
         if (markKey.isNotEmpty()) profile.put("mark_key", markKey)
-        persistAccess(profile, "SSH проверен. Хостинг подключён")
+        persistAccess(profile, "SSH проверен. Хостинг подключён. Папка сайта $verifiedRoot")
         StudioModel.update { it.copy(releasePlan = null) }
     }
 
@@ -394,8 +397,9 @@ class StudioService : Service() {
         persistAccess(profile, "Сайт подтвердил ключ HTTPS")
     }
 
-    private fun <T> withHosting(config: SshSettings, action: (Hosting) -> T): T {
-        val client = Hosting(config)
+    private fun <T> withHosting(config: SshSettings, action: (Hosting) -> T): T = withHosting(Hosting(config), action)
+
+    private fun <T> withHosting(client: Hosting, action: (Hosting) -> T): T {
         hosting = client
         return try { client.use(action) } finally { hosting = null }
     }

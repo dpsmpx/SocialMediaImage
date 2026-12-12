@@ -12,15 +12,31 @@ import java.util.UUID
 data class SshSettings(val host: String, val port: Int, val user: String, val root: String,
     val privateKey: String, val passphrase: String, val knownHosts: String, val fingerprint: String = "")
 
-class Hosting(private val profile: SshSettings) : AutoCloseable {
+class Hosting private constructor(private val profile: SshSettings, discoverBegetRoot: Boolean) : AutoCloseable {
+    constructor(profile: SshSettings) : this(profile, false)
+
+    internal companion object {
+        fun forBegetEnrollment(profile: SshSettings): Hosting = Hosting(profile, true)
+    }
+
     @Volatile private var closed = false
     private var session: Session? = null
     private var channel: ChannelSftp? = null
-    private val root: String
+    private var root = profile.root.trimEnd('/')
     init {
-        root = profile.root.trimEnd('/')
-        require(root.startsWith('/') && root.endsWith("/public_html") && root.split('/').none { it == ".." } && root.none { it.code < 32 }) { "Укажите полный путь к public_html" }
+        require(discoverBegetRoot && root.isEmpty() || validSiteRoot(root)) { "Укажите полный путь к public_html" }
     }
+
+    private fun validSiteRoot(path: String): Boolean = path.startsWith('/') && path.endsWith("/public_html") &&
+        path.split('/').none { it == ".." } && path.none { it.code < 32 }
+
+    private fun begetRoot(sftp: ChannelSftp): String {
+        val candidate = sftp.home.trimEnd('/') + "/dpsmpx.com/public_html"
+        if (validSiteRoot(candidate) && exists(sftp, candidate) &&
+            sftp.realpath(candidate) == candidate && sftp.lstat(candidate).isDir) return candidate
+        throw IllegalArgumentException("SSH работает. Папка dpsmpx.com/public_html не найдена по стандартному пути. Укажите полный путь из настроек сайта Beget")
+    }
+
     private fun connect(): ChannelSftp {
         check(!closed) { "Служба остановлена; войдите снова" }
         channel?.takeIf { it.isConnected }?.let { return it }
@@ -43,9 +59,19 @@ class Hosting(private val profile: SshSettings) : AutoCloseable {
         check(!closed) { "Служба остановлена; войдите снова" }
         value.connect(30000)
         if (closed) { value.disconnect(); throw IllegalStateException("Служба остановлена; войдите снова") }
-        return (value.openChannel("sftp") as ChannelSftp).also { sftp ->
-            channel = sftp; sftp.connect(30000)
-            require(sftp.realpath(root).trimEnd('/') == root) { "Корень сайта содержит перенаправление; проверьте путь" }
+        val sftp = value.openChannel("sftp") as ChannelSftp
+        channel = sftp
+        try {
+            sftp.connect(30000)
+            if (root.isEmpty()) root = begetRoot(sftp)
+            else {
+                require(exists(sftp, root) && sftp.lstat(root).isDir) { "SSH работает. Папка public_html недоступна по указанному пути" }
+                require(sftp.realpath(root).trimEnd('/') == root) { "Корень сайта содержит перенаправление; проверьте путь" }
+            }
+            return sftp
+        } catch (error: Exception) {
+            close()
+            throw error
         }
     }
     private data class Remote(val name: String, val size: Long, val mtime: Int)
@@ -160,6 +186,11 @@ class Hosting(private val profile: SshSettings) : AutoCloseable {
         val key = requireNotNull(session?.hostKey)
         val name = if (profile.port == 22) profile.host else "[${profile.host}]:${profile.port}"
         return "$name ${key.type} ${key.key}\n"
+    }
+
+    internal fun verifyEnrollment(): Pair<String, String> {
+        val hostKey = verifyConnection()
+        return root to hostKey
     }
 
     fun registerSiteKey(token: String) {

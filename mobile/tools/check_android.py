@@ -92,7 +92,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 UsePAM no
 AllowUsers {getpass.getuser()}
-Subsystem sftp internal-sftp
+Subsystem sftp internal-sftp -d "{ssh_home}"
 LogLevel ERROR
 '''
         (fixture / 'sshd_config').write_text(config)
