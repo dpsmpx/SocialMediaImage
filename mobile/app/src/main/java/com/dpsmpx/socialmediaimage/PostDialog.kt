@@ -14,6 +14,7 @@ import org.json.JSONObject
 fun PostDialog(post: JSONObject, ui: StudioUi) {
     var url by remember(post.text("sha")) { mutableStateOf("") }
     var confirmPublish by remember { mutableStateOf(false) }
+    var editReminder by remember { mutableStateOf(false) }
     val data = JSONObject().put("item", post.text("item")).put("variant", post.text("variant"))
         .put("destination", post.text("destination")).put("destination_sha", post.text("destination_sha")).put("sha", post.text("sha"))
     fun close() { StudioModel.update { it.copy(post = null) } }
@@ -31,6 +32,7 @@ fun PostDialog(post: JSONObject, ui: StudioUi) {
                 OutlinedButton(enabled = !ui.busy, onClick = { StudioModel.job("prepare_variant", data, "Проверка и фиксация варианта") }) { Text("Проверить и подготовить") }
                 if (post.text("approval") != "valid") Button(enabled = !ui.busy, onClick = { StudioModel.job("approve_variant", data, "Одобрение просмотренной версии") }) { Text("Одобряю эту версию") }
                 OutlinedButton(enabled = !ui.busy && post.text("approval") == "valid", onClick = { StudioModel.job("export_post", data, "Пакет публикации") }) { Text("Скачать пакет для площадки") }
+                OutlinedButton(enabled = !ui.busy, onClick = { editReminder = true }) { Text("Напомнить о публикации") }
                 if (post.optBoolean("automated") && post.text("platform") != "website") {
                     Button(enabled = !ui.busy && ui.connected && post.text("approval") == "valid", onClick = { confirmPublish = true }) { Text("Опубликовать") }
                 } else if (post.text("platform") != "website") {
@@ -42,6 +44,7 @@ fun PostDialog(post: JSONObject, ui: StudioUi) {
                 }
             }
         })
+    if (editReminder) PublicationReminderDialog(post.text("item"), post.text("variant"), post.text("title", post.text("variant"))) { editReminder = false }
     if (confirmPublish) AlertDialog(onDismissRequest = { confirmPublish = false }, title = { Text("Опубликовать просмотренную версию?") },
         text = { Text("${post.text("item")} / ${post.text("variant")} → ${post.text("destination")}. Приложение сверит аккаунт, адресат, одобрение и журнал перед отправкой.") },
         confirmButton = { TextButton(onClick = { confirmPublish = false; StudioModel.job("publish_post", data, "Публикация одобренной версии") }) { Text("Опубликовать") } },

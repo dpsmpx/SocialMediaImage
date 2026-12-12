@@ -33,14 +33,32 @@ import org.json.JSONObject
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    private var scheduleOpen by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        scheduleOpen = savedInstanceState?.getBoolean("scheduleOpen") ?: (intent.action == PublicationSchedule.OPEN_CALENDAR)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { StudioScreen() }
+                Surface(Modifier.fillMaxSize()) { StudioScreen(scheduleOpen) { scheduleOpen = it } }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == PublicationSchedule.OPEN_CALENDAR) scheduleOpen = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PublicationSchedule.refresh()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("scheduleOpen", scheduleOpen)
     }
 }
 
@@ -49,7 +67,7 @@ internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StudioScreen() {
+private fun StudioScreen(scheduleOpen: Boolean, showSchedule: (Boolean) -> Unit) {
     val context = LocalContext.current
     val ui = StudioModel.ui
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -120,7 +138,7 @@ private fun StudioScreen() {
     val markedImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) StudioModel.job("import_marked", JSONObject().put("uri", uri.toString()), "Проверка пакета с меткой")
     }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PublicationSchedule.refresh() }
     LaunchedEffect(Unit) {
         if (!StudioModel.ui.busy && StudioModel.ui.status.length() == 0) StudioModel.job("initialize", title = "Открытие проекта")
         if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -214,6 +232,7 @@ private fun StudioScreen() {
                         Text("Материалы", style = MaterialTheme.typography.headlineSmall)
                         Text("Просматривайте и проверяйте материалы. Изменения можно импортировать пакетом или внести через файловый менеджер.")
                         Button(enabled = ready, onClick = { StudioModel.job("check", title = "Проверка материалов и фактов") }) { Text("Проверить всё") }
+                        OutlinedButton(onClick = { showSchedule(true) }) { Text("Календарь публикаций") }
                     }
                     items(ui.materials.objects()) { item ->
                         Card {
@@ -355,6 +374,11 @@ private fun StudioScreen() {
 
 GitHub получает черновики в отдельном PR. Для соцсетей канон должен быть сохранён в Git; получите актуальную основную ветку после слияния. VK/YouTube/Discord/GitHub/TikTok используют существующий ручной путь с пакетом и записью ссылки.""", Modifier.verticalScroll(rememberScrollState())) } })
     ui.post?.let { PostDialog(it, ui) }
+    if (scheduleOpen) PublicationCalendarDialog(ready, open = { reminder ->
+        showSchedule(false)
+        tab = 1
+        StudioModel.job("post_detail", JSONObject().put("item", reminder.item).put("variant", reminder.variant), "Просмотр публикации")
+    }, close = { showSchedule(false) })
     siteView?.let { view ->
         if (ui.connected) SiteVisitorDialog(view, ui) {
             siteView = null
