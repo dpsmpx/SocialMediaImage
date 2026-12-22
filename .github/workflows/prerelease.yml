@@ -1,0 +1,19 @@
+name: prerelease
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: apk_debug
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create v0.1.0-dev.9
+          SocialMediaImage-0.1.0-dev.9.apk SHA256SUMS
+          --prerelease --title "SocialMediaImage 0.1.0-dev.9"
+          --notes "Android APK 0.1.0-dev.9"
+          --target 807780691c9391010dd607670d4af3a16aa0399a
