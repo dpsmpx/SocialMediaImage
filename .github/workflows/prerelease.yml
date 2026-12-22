@@ -3,17 +3,35 @@ on: workflow_dispatch
 permissions:
   contents: write
 jobs:
-  release:
+  sign:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: apk_debug
-      - env:
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          OUT=SocialMediaImage-0.1.0-dev.9-signed.apk
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$OUT" SocialMediaImage-0.1.0-dev.9.apk
+          "$TOOLS/apksigner" verify --print-certs "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+      - name: Upload
+        env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create v0.1.0-dev.9
-          SocialMediaImage-0.1.0-dev.9.apk SHA256SUMS
-          --prerelease --title "SocialMediaImage 0.1.0-dev.9"
-          --notes "Android APK 0.1.0-dev.9"
-          --target 807780691c9391010dd607670d4af3a16aa0399a
+          gh release upload v0.1.0-dev.9
+          SocialMediaImage-0.1.0-dev.9-signed.apk
+          SocialMediaImage-0.1.0-dev.9-signed.apk.sha256
+          --clobber
